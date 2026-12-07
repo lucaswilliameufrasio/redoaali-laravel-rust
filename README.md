@@ -135,6 +135,12 @@ executa:
 
 Os horários seguem `America/Santarem`.
 
+## Produção
+
+O [runbook de deploy](ops/deploy.md) traz Dockerfile, Compose com Postgres,
+NATS, app, worker e Caddy, backup e rollback. Os segredos ficam em `.env.prod`
+(ignorado pelo Git); `.env.prod.example` lista as variáveis.
+
 ## Avisos por e-mail
 
 O driver padrão é `log`: ele registra o template e a chave de idempotência, mas
