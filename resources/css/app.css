@@ -1,14 +1,65 @@
-@import 'tailwindcss';
+:root {
+    font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
+    color: #16392f;
+    background: #f8f7ee;
+    --ink: #16392f;
+    --paper: #fffef8;
+    --line: #bac9ba;
+    --yellow: #ffd778;
+    --leaf: #bade99;
+    --danger: #902e24;
+}
 
-@source '../js';
-
-@source not '../../src';
-@source not '../../storage';
-@source not '../../target';
-
-@theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid #255cab; outline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { font-family: Georgia, serif; font-weight: 500; line-height: 1.08; }
+h1 { font-size: clamp(2.35rem, 6vw, 4rem); letter-spacing: -.04em; }
+h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
+p { max-width: 68ch; }
+.wrap { width: min(70rem, calc(100% - 2rem)); margin: auto; }
+.top { background: var(--ink); color: var(--paper); }
+.top .wrap, nav, .row { display: flex; gap: .8rem 1.2rem; align-items: center; flex-wrap: wrap; }
+.top .wrap { padding-block: 1rem; justify-content: space-between; }
+.brand { display: inline-flex; align-items: center; gap: .55rem; font-size: 1.32rem; font-weight: 750; text-decoration: none; }
+.brand img { width: 2.3rem; }
+nav a { font-weight: 600; }
+.top :focus-visible { outline-color: var(--yellow); }
+main { padding-block: clamp(1.75rem, 5vw, 4rem); min-height: 75vh; }
+footer { border-top: 1px solid var(--line); padding-block: 1.25rem; }
+.stack { display: grid; gap: 1rem; align-content: start; }
+.section { margin-block-start: 2rem; }
+.panel, .card { background: var(--paper); border: 1px solid var(--line); padding: clamp(1rem, 3vw, 1.6rem); }
+.card { border-top: 4px solid var(--leaf); }
+.cards, .fields { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.reading { max-width: 46rem; }
+.hero { display: grid; grid-template-columns: 1.35fr 1fr; background: var(--leaf); border: 1px solid var(--ink); }
+.hero > div { padding: clamp(1.2rem, 5vw, 4rem); }
+.hero h1 { font-size: clamp(2.75rem, 8vw, 5.8rem); max-width: 11ch; }
+.hero .harvest { background: var(--yellow); align-content: center; border-left: 1px solid var(--ink); }
+.hero svg { width: 100%; height: auto; }
+.button, button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .4rem .9rem; border: 1px solid var(--ink); border-radius: .3rem; background: var(--ink); color: var(--paper); font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
+.secondary { color: var(--ink); background: var(--paper); }
+.top button { background: transparent; border-color: var(--paper); }
+.danger { color: var(--danger); background: var(--paper); border-color: var(--danger); }
+button:disabled { cursor: wait; opacity: .6; }
+label { display: grid; gap: .25rem; font-weight: 600; }
+input, select, textarea { font: inherit; background: white; color: var(--ink); min-height: 2.75rem; width: 100%; padding: .38rem .55rem; border: 1px solid #637a6b; border-radius: .2rem; }
+textarea { min-height: 6rem; }
+input[type=number] { max-width: 13rem; }
+.notice, .errors { padding: .75rem 1rem; margin: 0 0 1rem; background: var(--leaf); }
+.errors { padding-left: 2rem; background: #fbe4dc; color: var(--danger); }
+.tag { width: fit-content; padding: .15rem .5rem; background: var(--leaf); font-weight: 650; }
+.tag.warn { background: var(--yellow); }
+.metric { font-family: Georgia, serif; font-size: 2.5rem; font-weight: 600; }
+.rule { border: 0; border-top: 1px solid var(--line); width: 100%; }
+.muted { color: #415d50; }
+.skip { position: absolute; left: 1rem; top: -8rem; z-index: 1; background: var(--yellow); color: var(--ink); padding: .6rem; }
+.skip:focus { top: 1rem; }
+@media (max-width: 42rem) {
+    .hero { grid-template-columns: 1fr; }
+    .hero .harvest { border-left: 0; border-top: 1px solid var(--ink); }
+    .hero svg { max-height: 13rem; }
 }

@@ -1,13 +1,21 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::model;
 use laravel::time::Timestamp;
+
+pub const ADMIN: i16 = 1;
+pub const DONOR: i16 = 2;
+pub const BENEFICIARY: i16 = 3;
 
 #[model]
 #[derive(Authenticatable)]
 pub struct User {
-    pub id: u64,
-    pub name: String,
+    pub id: i64,
+    pub business_name: String,
+    pub representative_name: String,
+    pub cnpj: Option<String>,
+    pub permission_access: i16,
+    pub status: bool,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
     #[serde(skip)]
@@ -18,20 +26,20 @@ pub struct User {
     pub updated_at: Timestamp,
 }
 
-#[factory(User)]
-pub struct UserFactory;
-
-impl UserFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<User> {
-        create!(User {
-            name: fake.name(),
-            email: fake.unique().email(),
-            email_verified_at: laravel::now(),
-            password: "password",
-        })
+impl User {
+    pub fn allow(&self, role: i16) -> laravel::Result<()> {
+        if self.status && self.permission_access == role {
+            return Ok(());
+        }
+        Err(laravel::abort(403))
     }
 
-    pub fn unverified(self) -> Self {
-        self.state(|user, _| user.email_verified_at(None::<Timestamp>))
+    pub fn landing(&self) -> &'static str {
+        match self.permission_access {
+            ADMIN => "/admin",
+            DONOR => "/produtos",
+            BENEFICIARY => "/produtosdisponiveis",
+            _ => "/",
+        }
     }
 }
