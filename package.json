@@ -5,7 +5,8 @@
     "scripts": {
         "build": "vite build",
         "types:check": "svelte-check --tsconfig ./tsconfig.json",
-        "check": "svelte-check --tsconfig ./tsconfig.json"
+        "check": "svelte-check --tsconfig ./tsconfig.json",
+        "e2e": "node tests/e2e/journeys.cjs"
     },
     "engines": {
         "node": "^26.0.0"
@@ -16,6 +17,7 @@
     },
     "devDependencies": {
         "@sveltejs/vite-plugin-svelte": "7.3.2",
+        "playwright": "1.65.2",
         "svelte-check": "4.7.9",
         "typescript": "6.0.3",
         "vite": "8.4.1"

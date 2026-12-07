@@ -12,6 +12,9 @@
 # Vite SSR bundle
 /bootstrap/ssr
 
+# Browser journeys
+/storage/e2e
+
 # Local environment
 .env*
 /.cargo/config.local.toml
