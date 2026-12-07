@@ -107,11 +107,17 @@ Ativação no Sabiá (fora do repositório):
 3. publicar os templates de `sabia/templates.json` com a chave de deploy:
 
    ```bash
+   jq '. + {confirmations: []}' sabia/templates.json > /tmp/sabia-templates-apply.json
    curl --fail-with-body -X POST "$SABIA_BASE_URL/v1/template-deployments/apply" \
      -H "Authorization: Bearer $SABIA_TEMPLATE_DEPLOY_KEY" \
      -H "Content-Type: application/json" \
-     --data-binary @sabia/templates.json
+     --data-binary @/tmp/sabia-templates-apply.json
+   rm /tmp/sabia-templates-apply.json
    ```
+
+   `SABIA_BASE_URL` é a URL do Sabiá (a mesma de
+   `REDOAALI_SABIA_URL`). Se quiser restringir os templates a uma aplicação,
+   troque `"application_id": null` pelo UUID dela antes do apply.
 
 SMS não está habilitado: exige consentimento registrado por destinatário.
 
