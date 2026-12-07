@@ -1,5 +1,7 @@
 # RedoaAli
 
+[![CI](https://github.com/lucaswilliameufrasio/redoaali-laravel-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/lucaswilliameufrasio/redoaali-laravel-rust/actions/workflows/ci.yml)
+
 **Rede de doação de alimentos.** O RedoaAli liga mercados, atacados e feiras
 que têm alimento sobrando a instituições e ONGs que podem recebê-lo. Ele cobre
 o caminho inteiro, do cadastro da oferta até a retirada no balcão.
@@ -238,8 +240,8 @@ Os testes no navegador exigem o app rodando com o banco semeado (detalhes em
   em qualquer máquina. Para aceitar uma mudança intencional, rode com
   `E2E_UPDATE_SNAPSHOTS=1`.
 
-O [workflow de CI](.github/workflows/ci.yml) só roda por `workflow_dispatch`.
-A validação padrão é local, por política de custo, e fica amarrada ao SHA.
+O [workflow de CI](.github/workflows/ci.yml) repete o gate em push e pull
+request. A validação local continua sendo a evidência amarrada ao SHA.
 
 ## Licença
 
