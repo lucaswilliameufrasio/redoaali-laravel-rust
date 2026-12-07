@@ -1,34 +1,117 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# RedoaAli
 
-## About Laravel
+O RedoaAli conecta mercados, atacados e feiras que doam alimentos a instituições
+que podem recebê-los. O aplicativo usa Laravel for Rust 0.2.0, PostgreSQL,
+Inertia e Svelte 5. A referência de comportamento é
+[o RedoaAli original no commit `402e395`](https://github.com/lucaswilliameufrasio/redoaali/tree/402e3951f2c8fe624204fd686fac5b312eda484c).
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+## Desenvolvimento local
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+Requer Rust 1.99+, Node.js 26, Docker Compose e, para os comandos curtos,
+Laravel CLI 0.5.x. O scaffold foi criado com `laravel new redoaali-laravel-rust --rust`
+no diretório pai, pois a CLI 0.5.1 rejeitou `laravel new . --rust`.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Em Bash, gere ou carregue as variáveis da sua instalação de desenvolvimento:
 
-## Learning Laravel
+```bash
+export APP_URL=http://127.0.0.1:8000
+export APP_KEY="base64:$(openssl rand -base64 32)"
+export REDOAALI_POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+export DATABASE_URL="postgres://redoaali:${REDOAALI_POSTGRES_PASSWORD}@127.0.0.1:5433/redoaali"
+export REDOAALI_NATS_USER=redoaali
+export REDOAALI_NATS_PASSWORD="$(openssl rand -hex 24)"
+export REDOAALI_NATS_URL=nats://127.0.0.1:4222
+export REDOAALI_ADMIN_EMAIL=admin@redoaali.test
+read -rs -p 'Senha inicial do administrador (mín. 12 caracteres): ' REDOAALI_ADMIN_PASSWORD
+export REDOAALI_ADMIN_PASSWORD
+```
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+Reutilize a mesma chave de aplicativo e senhas do Compose entre reinícios. A
+migração cria os três níveis de acesso; o seed cria o administrador sem
+substituir sua senha quando executado novamente. As contas autônomas nascem
+inativas e só entram depois que o administrador as ativa.
 
-## Code of Conduct
+```bash
+docker compose up -d --wait
+npm ci
+npm run build
+laravel migrate --force
+laravel db:seed --force
+laravel redoaali:nats-setup
+laravel serve
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Abra `http://127.0.0.1:8000`. Use `cargo run -- <comando>` se preferir executar
+sem a CLI. Para aplicar alterações da interface, reconstrua os assets e
+reinicie o servidor. O Compose também expõe o monitor NATS em `127.0.0.1:8222`.
+Se alguma porta estiver em uso, ajuste `REDOAALI_POSTGRES_PORT`,
+`REDOAALI_NATS_PORT` ou `REDOAALI_NATS_MONITOR_PORT` e a URL correspondente.
 
-## Security Vulnerabilities
+Em outro terminal, com o mesmo ambiente, execute `laravel schedule:work` para
+rodar o relay e o worker a cada dez segundos. Para executar manualmente:
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+```bash
+laravel redoaali:digest
+laravel redoaali:relay
+laravel redoaali:work
+```
 
-## License
+O digest cobre a semana anterior em Santarém e é enfileirado uma vez por semana.
+Os horários das ofertas também usam `America/Santarem`. O catálogo expira as
+ofertas automaticamente; a confirmação revalida a janela e o estoque dentro
+da transação. O histórico de retirada mantém a descrição, o local e a janela
+combinados na hora da reserva, inclusive após uma edição ou exclusão do produto.
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Eventos e jobs
+
+- `redoaali.reservation.created` e `redoaali.jobs.admin-digest` vão para o
+  stream `REDOAALI_JOBS`. O consumidor pull confirma a mensagem depois de
+  gravar o recibo de notificação em `job_receipts`. O driver é de log; não
+  envia e-mail externo.
+- `redoaali.product.updated`, `redoaali.audit.*` e `redoaali.jobs.dead-letter`
+  vão para `REDOAALI_EVENTS`. `audit_log` guarda ator, ação e antes/depois.
+- O relay publica com `Nats-Msg-Id` e só preenche `published_at` após o
+  reconhecimento do broker. O JetStream deduplica por 24 horas; a chave
+  primária do recibo impede outra notificação mesmo fora dessa janela.
+- Depois de cinco entregas sem confirmação, o worker processa o aviso
+  durável do JetStream e grava um evento de dead letter no outbox. A próxima
+  execução do relay publica o evento.
+
+## Validação local
+
+Execute contra PostgreSQL e JetStream **dedicados a testes**, usando as mesmas
+variáveis de conexão acima. O usuário PostgreSQL precisa de permissão para
+criar bancos: o teste de concorrência usa conexões reais e um banco descartável.
+A suíte provisiona os streams no broker isolado.
+
+```bash
+npm ci
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+npm run check
+npm run build
+```
+
+Os testes cobrem papéis, isolamento por dono, validação, expiração, estoque,
+repetição idempotente, disputa simultânea pela última unidade, trilha de
+auditoria, deduplicação e dead letter no JetStream.
+
+### Roteiro de aceite no navegador
+
+Executado com Chromium e dados fictícios contra o servidor local:
+
+1. **Administrador:** entrou pelo seed, ativou as duas contas que haviam sido
+   bloqueadas no login, consultou o painel, editou e excluiu um produto e
+   desativou a instituição. A sessão da instituição recebeu HTTP 403 no
+   acesso seguinte.
+2. **Doador:** cadastrou a organização, entrou após a ativação, criou e
+   editou um endereço, publicou três unidades com instruções e viu o
+   contato da instituição após ela reservar duas unidades.
+3. **Beneficiário:** cadastrou a instituição, entrou após a ativação, abriu
+   a oferta, adicionou ao carrinho, ajustou a quantidade para duas
+   unidades, confirmou e abriu a reserva com instruções e horário de retirada.
+
+Um POST sem token retornou HTTP 419 no servidor local.
+
+**Backlog:** exportação CSV e um canal externo para notificações, se aprovado.

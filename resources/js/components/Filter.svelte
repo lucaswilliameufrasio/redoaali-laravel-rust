@@ -5,7 +5,7 @@
 </script>
 
 <Form class="row" action={path} method="get">
-    <label>{label} <input name="q" type="search" value={q} maxlength="160" /></label>
+    <label>{label} <input name="q" type="search" defaultValue={q} maxlength="160" /></label>
     <button class="secondary" type="submit">Buscar</button>
     {#if q || page.url.includes('before=')}
         <Link href={path}>Limpar filtros</Link>

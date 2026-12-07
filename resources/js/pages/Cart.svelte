@@ -22,7 +22,7 @@
                         {#if item.stock > 0}
                             <Form class="row" action={`/carrinho/${item.id}`} method="patch">
                                 {#snippet children({ processing })}
-                                    <label>Quantidade <input name="amount" type="number" min="1" max={item.stock} value={item.amount} required /></label>
+                                    <label>Quantidade <input name="amount" type="number" min="1" max={item.stock} defaultValue={item.amount} required /></label>
                                     <button class="secondary" type="submit" disabled={processing}>Atualizar quantidade</button>
                                 {/snippet}
                             </Form>

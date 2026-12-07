@@ -60,14 +60,10 @@ pub struct Registration {
     cnpj: String,
     #[validate(required)]
     role: String,
-    #[serde(default)]
-    telefone: String,
-    #[serde(default)]
-    celular: String,
-    #[serde(default)]
-    address: String,
-    #[serde(default)]
-    place_type: String,
+    telefone: Option<String>,
+    celular: Option<String>,
+    address: Option<String>,
+    place_type: Option<String>,
 }
 
 pub async fn store(Valid(input): Valid<Registration>) -> laravel::Result<Redirect> {
@@ -80,12 +76,14 @@ pub async fn store(Valid(input): Valid<Registration>) -> laravel::Result<Redirec
     if cnpj.len() != 14 || cnpj.bytes().all(|digit| digit == cnpj.as_bytes()[0]) {
         invalid!(cnpj => "Informe um CNPJ com 14 dígitos válidos.");
     }
-    let contacts = contacts(&input.telefone, &input.celular)?;
+    let contacts = contacts(input.telefone.as_deref(), input.celular.as_deref())?;
+    let address = input.address.as_deref().unwrap_or_default().trim();
+    let place_type = input.place_type.as_deref().unwrap_or_default().trim();
     if role == DONOR
-        && (input.address.is_empty()
-            || input.address.chars().count() > 240
-            || input.place_type.is_empty()
-            || input.place_type.chars().count() > 30)
+        && (address.is_empty()
+            || address.chars().count() > 240
+            || place_type.is_empty()
+            || place_type.chars().count() > 30)
     {
         invalid!(address => "Informe o endereço e o tipo do local de retirada.");
     }
@@ -107,7 +105,7 @@ pub async fn store(Valid(input): Valid<Registration>) -> laravel::Result<Redirec
             let name_place: String = input.business_name.chars().take(60).collect();
             db::query!(
                 "INSERT INTO enderecos (userowner_id, name_place, address, type)
-                 VALUES ({id}, {name_place}, {input.address}, {input.place_type})"
+                  VALUES ({id}, {name_place}, {address}, {place_type})"
             )
             .insert()
             .await?;
@@ -155,16 +153,14 @@ pub struct Profile {
     business_name: String,
     #[validate(required, max_length(160))]
     representative_name: String,
-    #[serde(default)]
-    telefone: String,
-    #[serde(default)]
-    celular: String,
+    telefone: Option<String>,
+    celular: Option<String>,
 }
 
 pub async fn update(user: Authenticated<User>, Valid(input): Valid<Profile>) -> laravel::Result<Redirect> {
     user.allow(user.permission_access)?;
     let contacts = if user.permission_access == DONOR || user.permission_access == BENEFICIARY {
-        Some(contacts(&input.telefone, &input.celular)?)
+        Some(contacts(input.telefone.as_deref(), input.celular.as_deref())?)
     } else {
         None
     };
@@ -193,12 +189,12 @@ fn digits(value: &str, separators: &str) -> Option<String> {
     Some(value.chars().filter(char::is_ascii_digit).collect())
 }
 
-fn contacts(phone: &str, mobile: &str) -> laravel::Result<Vec<Contact>> {
+fn contacts(phone: Option<&str>, mobile: Option<&str>) -> laravel::Result<Vec<Contact>> {
     let mut contacts = Vec::new();
     for (tipo, value, length) in [("telefone", phone, 10), ("celular", mobile, 11)] {
-        if value.trim().is_empty() {
+        let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
             continue;
-        }
+        };
         let number = digits(value, "()- ").unwrap_or_default();
         if number.len() != length {
             invalid!(telefone => "Informe telefones com DDD: 10 dígitos para fixo, 11 para celular.");

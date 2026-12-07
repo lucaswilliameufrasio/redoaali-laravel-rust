@@ -14,11 +14,11 @@
         <p>{email}{#if cnpj} · CNPJ {cnpj}{/if}</p>
         <Form class="panel stack" action="/perfil" method="patch">
             {#snippet children({ processing })}
-                <label>Organização <input name="business_name" value={business_name} maxlength="160" required /></label>
-                <label>Representante <input name="representative_name" value={representative_name} maxlength="160" required /></label>
+                <label>Organização <input name="business_name" defaultValue={business_name} maxlength="160" required /></label>
+                <label>Representante <input name="representative_name" defaultValue={representative_name} maxlength="160" required /></label>
                 {#if cnpj}
-                    <label>Telefone fixo <input name="telefone" type="tel" value={contacts.find((phone) => phone.tipo === 'telefone')?.numero} /></label>
-                    <label>Celular <input name="celular" type="tel" value={contacts.find((phone) => phone.tipo === 'celular')?.numero} /></label>
+                    <label>Telefone fixo <input name="telefone" type="tel" defaultValue={contacts.find((phone) => phone.tipo === 'telefone')?.numero} /></label>
+                    <label>Celular <input name="celular" type="tel" defaultValue={contacts.find((phone) => phone.tipo === 'celular')?.numero} /></label>
                 {/if}
                 <div><button type="submit" disabled={processing}>Salvar perfil</button></div>
             {/snippet}

@@ -43,9 +43,8 @@ pub struct ProductInput {
     datadisponivel: String,
     horarioinicial: String,
     horariofinal: String,
-    #[serde(default)]
     #[validate(max_length(500))]
-    pickup_instructions: String,
+    pickup_instructions: Option<String>,
 }
 
 impl ProductInput {
@@ -105,13 +104,14 @@ pub async fn store(user: Authenticated<User>, Valid(input): Valid<ProductInput>)
     user.allow(DONOR)?;
     let (date, start, end) = input.window()?;
     let name = input.name_product.trim();
+    let instructions = input.pickup_instructions.as_deref().unwrap_or_default().trim();
     db::transaction(async |_| {
         addresses::require_place(input.id_local, user.id).await?;
         let id = db::query!(
             "INSERT INTO produtos (userowner_id, id_local, name_product, amount,
                 datadisponivel, horarioinicial, horariofinal, pickup_instructions)
              VALUES ({user.id}, {input.id_local}, {name}, {input.amount},
-                {date}, {start}, {end}, {input.pickup_instructions}) RETURNING id"
+                {date}, {start}, {end}, {instructions}) RETURNING id"
         )
         .insert_returning_id()
         .await?
@@ -158,13 +158,14 @@ pub async fn update_product(user: &User, id: i64, input: ProductInput) -> larave
     let admin = user.permission_access == ADMIN;
     let (date, start, end) = input.window()?;
     let name = input.name_product.trim();
+    let instructions = input.pickup_instructions.as_deref().unwrap_or_default().trim();
     db::transaction(async |_| {
         let current = lock_product(user, id).await?;
         addresses::require_place(input.id_local, current.userowner_id).await?;
         let after = db::query!(
             "UPDATE produtos p SET id_local = {input.id_local}, name_product = {name},
                 amount = {input.amount}, datadisponivel = {date}, horarioinicial = {start},
-                horariofinal = {end}, pickup_instructions = {input.pickup_instructions},
+                horariofinal = {end}, pickup_instructions = {instructions},
                 updated_at = now()
              WHERE p.id = {id} RETURNING to_jsonb(p)::text AS snapshot"
         )
