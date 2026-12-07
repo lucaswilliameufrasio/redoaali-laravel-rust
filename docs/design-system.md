@@ -43,3 +43,13 @@ fonte não carregar.
 `resources/css/app.css` concentra tokens e componentes. As páginas Svelte usam
 essas classes; qualquer tela nova deve reutilizá-las antes de criar estilo
 local.
+
+## Capturas
+
+![Início](screenshots/home.png)
+
+![Catálogo de ofertas](screenshots/catalogo.png)
+
+![Administração](screenshots/admin.png)
+
+![Início no celular](screenshots/home-mobile.png)
