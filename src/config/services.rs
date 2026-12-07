@@ -13,3 +13,13 @@ pub struct AdminSeed {
     #[env("REDOAALI_ADMIN_PASSWORD")]
     pub password: Option<String>,
 }
+
+#[derive(Clone, Section)]
+pub struct Nats {
+    #[env("REDOAALI_NATS_URL", default = "nats://127.0.0.1:4222")]
+    pub url: String,
+    #[env("REDOAALI_NATS_USER")]
+    pub user: Option<String>,
+    #[env("REDOAALI_NATS_PASSWORD")]
+    pub password: Option<String>,
+}

@@ -10,6 +10,8 @@ publish = false
 name = "app"
 
 [dependencies]
+async-nats = { version = "=0.53.0", default-features = false, features = ["jetstream", "ring", "server_2_10", "server_2_11", "server_2_12", "server_2_14"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
 laravel-rust = { version = "=0.2.0", features = ["database-postgres", "redis", "sqs"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
