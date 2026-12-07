@@ -33,3 +33,13 @@ pub struct Notifications {
     #[env("REDOAALI_SABIA_API_KEY")]
     pub api_key: Option<String>,
 }
+
+#[derive(Clone, Section)]
+pub struct Operations {
+    #[env("REDOAALI_METRICS_TOKEN")]
+    pub metrics_token: Option<String>,
+    #[env("REDOAALI_ALERT_URL")]
+    pub alert_url: Option<String>,
+    #[env("REDOAALI_ALERT_TOKEN")]
+    pub alert_token: Option<String>,
+}

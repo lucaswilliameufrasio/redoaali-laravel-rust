@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RUST_TOOLCHAIN: 1.100.0
+      E2E_BASE_URL: http://127.0.0.1:8091
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST_TOOLCHAIN"
+
+      - name: Generate throwaway credentials
+        run: |
+          postgres_password="$(openssl rand -hex 24)"
+          nats_password="$(openssl rand -hex 24)"
+          admin_password="$(openssl rand -hex 16)Aa!"
+          metrics_token="$(openssl rand -hex 16)"
+          for value in "$postgres_password" "$nats_password" "$admin_password" "$metrics_token"; do
+            echo "::add-mask::$value"
+          done
+          {
+            echo "APP_URL=$E2E_BASE_URL"
+            echo "APP_KEY=base64:$(openssl rand -base64 32)"
+            echo "REDOAALI_POSTGRES_PASSWORD=$postgres_password"
+            echo "DATABASE_URL=postgres://redoaali:$postgres_password@127.0.0.1:5433/redoaali"
+            echo "REDOAALI_NATS_USER=redoaali"
+            echo "REDOAALI_NATS_PASSWORD=$nats_password"
+            echo "REDOAALI_NATS_URL=nats://127.0.0.1:4222"
+            echo "REDOAALI_ADMIN_EMAIL=admin@journey.test"
+            echo "REDOAALI_ADMIN_PASSWORD=$admin_password"
+            echo "E2E_PASSWORD=$admin_password"
+            echo "REDOAALI_METRICS_TOKEN=$metrics_token"
+          } >> "$GITHUB_ENV"
+
+      - name: Start PostgreSQL and NATS
+        run: docker compose up -d --wait
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Rust format
+        run: cargo fmt --check
+
+      - name: Rust lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Rust tests
+        run: |
+          cargo run --locked -q -- redoaali:nats-setup
+          cargo test --locked
+
+      - name: Frontend typecheck
+        run: npm run check
+
+      - name: Frontend build
+        run: npm run build
+
+      - name: Start the application
+        run: |
+          cargo run --locked -q -- migrate --force
+          cargo run --locked -q -- db:seed --force
+          cargo run --locked -q -- redoaali:nats-setup
+          mkdir -p storage/e2e
+          nohup cargo run --locked -q -- serve --host 127.0.0.1 --port 8091 > storage/e2e/server.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -fs -o /dev/null "$E2E_BASE_URL/up" && exit 0
+            sleep 1
+          done
+          cat storage/e2e/server.log
+          exit 1
+
+      - name: Metrics endpoint
+        run: |
+          curl -fsS -H "Authorization: Bearer $REDOAALI_METRICS_TOKEN" "$E2E_BASE_URL/api/metrics" \
+            | grep -E '^redoaali_(outbox_pending|jetstream_up 1)'
+
+      - name: Browser journeys and accessibility audit
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Mobile visual regression
+        run: npm run e2e:visual
+
+      - name: Upload browser artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e
+          path: storage/e2e
+          retention-days: 7

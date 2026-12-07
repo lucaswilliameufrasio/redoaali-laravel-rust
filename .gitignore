@@ -17,4 +17,8 @@
 
 # Local environment
 .env*
+!.env.prod.example
 /.cargo/config.local.toml
+
+# Production backups
+/backups

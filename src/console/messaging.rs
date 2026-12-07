@@ -1,8 +1,8 @@
 use laravel::console::{Console, command};
 
-use crate::actions::digest;
-use crate::config::services::Nats;
-use crate::services::jetstream::Broker;
+use crate::actions::{digest, operations};
+use crate::config::services::{Nats, Operations};
+use crate::services::jetstream::{self, Broker};
 
 async fn connect() -> laravel::Result<Broker> {
     Broker::connect(laravel::config().section::<Nats>()).await
@@ -33,8 +33,26 @@ async fn work(console: &mut Console) -> laravel::Result<()> {
     Ok(())
 }
 
+/// Resend notifications that failed permanently, after fixing the configuration that rejected them.
+#[command("redoaali:notifications-retry")]
+async fn retry_notifications(console: &mut Console) -> laravel::Result<()> {
+    let (settings, admin_email) = jetstream::delivery_settings()?;
+    let retried = jetstream::retry_failed(&settings, admin_email.as_deref()).await?;
+    console.info(format!("Eventos reprocessados: {retried}."));
+    Ok(())
+}
+
 /// Enqueue the past seven days' digest once per calendar week.
 #[command("redoaali:digest")]
 async fn weekly_digest() -> laravel::Result<()> {
     digest::enqueue().await
+}
+
+/// Alert on new dead letters, permanent notification failures and a stalled outbox.
+#[command("redoaali:monitor")]
+async fn monitor(console: &mut Console) -> laravel::Result<()> {
+    let settings = laravel::config().section::<Operations>().clone();
+    let raised = operations::monitor(&settings).await?;
+    console.info(format!("Alertas emitidos: {raised}."));
+    Ok(())
 }

@@ -40,5 +40,9 @@ reenvios após falha transitória.
 - A ativação depende do painel do Sabiá: perfil de e-mail verificado,
   aplicação, chave `sb_live_…` e templates publicados a partir de
   `sabia/templates.json`.
-- SMS e um recibo por destinatário (para reservas com vários doadores) ficam
-  como evolução; hoje o recibo é por evento.
+- SMS fica como evolução.
+- **Atualização (2026-12-07):** o recibo passou a ser por destinatário
+  (`notification_receipts`). Uma falha permanente afeta só aquele destinatário,
+  e uma falha transitória reenvia só os pendentes. O comando
+  `redoaali:notifications-retry` reenvia os que falharam depois que a
+  configuração é corrigida.

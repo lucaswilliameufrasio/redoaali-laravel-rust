@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::actions::{audit, overview};
+use crate::actions::{audit, operations, overview};
 use crate::models::{User, user::ADMIN};
 
 use super::pagination::{Filters, Listing};
@@ -13,7 +13,10 @@ use super::products::{self, ProductInput};
 
 pub async fn index(user: Authenticated<User>) -> laravel::Result<Page> {
     user.allow(ADMIN)?;
-    Ok(inertia::render("Admin", props! { overview => overview::load().await? }))
+    Ok(inertia::render(
+        "Admin",
+        props! { overview => overview::load().await?, health => operations::health().await? },
+    ))
 }
 
 #[derive(db::FromRow, Serialize)]

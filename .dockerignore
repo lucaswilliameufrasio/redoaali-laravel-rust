@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+target
+node_modules
+public/build
+storage/e2e
+storage/logs/*
+storage/app/*
+tests
+docs
+sabia
+ops
+backups
+.env
+.env.*
+!.env.prod.example

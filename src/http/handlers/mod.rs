@@ -4,6 +4,7 @@ pub mod admin;
 pub mod cart;
 pub mod catalog;
 pub mod donor_reservations;
+pub mod metrics;
 mod pagination;
 pub mod products;
 pub mod reservation_exports;
