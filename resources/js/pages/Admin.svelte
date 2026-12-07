@@ -5,12 +5,18 @@
     type Expiring = {
         id: number; name_product: string; amount: number; available_until: string; business_name: string;
     };
-    let { overview }: {
+    type Health = {
+        outbox_pending: number; outbox_oldest_seconds: number;
+        notifications_failed_24h: number; dead_letters_24h: number;
+    };
+    let { overview, health }: {
         overview: {
             donors: number; beneficiaries: number; near_expiry: number; reservations: number;
             expiring: Expiring[];
         };
+        health: Health;
     } = $props();
+    const oldestMinutes = $derived(Math.floor(health.outbox_oldest_seconds / 60));
 </script>
 
 <Layout title="Administração">
@@ -26,6 +32,14 @@
             <article><h2>Beneficiários ativos</h2><p class="metric">{overview.beneficiaries}</p></article>
             <article><h2>Produtos a expirar</h2><p class="metric">{overview.near_expiry}</p><p>Nas próximas 48 horas</p></article>
             <article><h2>Reservas</h2><p class="metric">{overview.reservations}</p><p>Nos últimos 7 dias</p></article>
+        </div>
+        <div class="stack">
+            <h2>Entrega de avisos</h2>
+            <div class="tally trio">
+                <article><h2>Eventos na fila</h2><p class="metric">{health.outbox_pending}</p><p>{health.outbox_pending === 0 ? 'Outbox em dia' : `Mais antigo há ${oldestMinutes} min`}</p></article>
+                <article><h2>Avisos recusados</h2><p class="metric">{health.notifications_failed_24h}</p><p>Nas últimas 24 horas</p></article>
+                <article><h2>Jobs esgotados</h2><p class="metric">{health.dead_letters_24h}</p><p>Dead letters nas últimas 24 horas</p></article>
+            </div>
         </div>
         <div class="admin-expiring">
             <h2>Saem da janela nas próximas 48 horas</h2>

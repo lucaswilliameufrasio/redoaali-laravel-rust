@@ -1,7 +1,7 @@
 use laravel::console::{Console, command};
 
-use crate::actions::digest;
-use crate::config::services::Nats;
+use crate::actions::{digest, operations};
+use crate::config::services::{Nats, Operations};
 use crate::services::jetstream::{self, Broker};
 
 async fn connect() -> laravel::Result<Broker> {
@@ -46,4 +46,13 @@ async fn retry_notifications(console: &mut Console) -> laravel::Result<()> {
 #[command("redoaali:digest")]
 async fn weekly_digest() -> laravel::Result<()> {
     digest::enqueue().await
+}
+
+/// Alert on new dead letters, permanent notification failures and a stalled outbox.
+#[command("redoaali:monitor")]
+async fn monitor(console: &mut Console) -> laravel::Result<()> {
+    let settings = laravel::config().section::<Operations>().clone();
+    let raised = operations::monitor(&settings).await?;
+    console.info(format!("Alertas emitidos: {raised}."));
+    Ok(())
 }

@@ -37,6 +37,13 @@ pub struct RelayReport {
     pub duplicates: usize,
 }
 
+pub struct QueueStats {
+    pub pending: i64,
+    pub ack_pending: i64,
+    pub redelivered: i64,
+    pub advisories_pending: i64,
+}
+
 #[derive(db::FromRow)]
 struct OutboxRow {
     event_id: String,
@@ -236,6 +243,20 @@ impl Broker {
             message.double_ack().await.map_err(broker_error)?;
         }
         Ok(handled)
+    }
+
+    pub async fn queue_stats(&self) -> laravel::Result<QueueStats> {
+        let (_, mut jobs) = self.consumer(JOBS, WORKER).await?;
+        let (_, mut advisories) = self.consumer(ADVISORIES, DEAD_LETTER_WORKER).await?;
+        let jobs = jobs.info().await.map_err(broker_error)?.clone();
+        let advisories = advisories.info().await.map_err(broker_error)?.clone();
+        let count = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
+        Ok(QueueStats {
+            pending: count(jobs.num_pending),
+            ack_pending: count(jobs.num_ack_pending as u64),
+            redelivered: count(jobs.num_redelivered as u64),
+            advisories_pending: count(advisories.num_pending),
+        })
     }
 
     async fn consumer(&self, stream: &str, name: &str) -> laravel::Result<(stream::Stream, PullConsumer)> {

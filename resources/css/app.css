@@ -420,6 +420,10 @@ main {
     border-block: 3px solid var(--tinta);
 }
 
+.tally.trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .tally article {
     padding: 1rem 1.1rem;
     border-left: 1px solid var(--linha);
@@ -611,6 +615,19 @@ footer {
 
     .tally article:nth-child(3) {
         border-left: 0;
+    }
+
+    .tally.trio {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tally.trio article {
+        border-left: 0;
+        border-top: 1px solid var(--linha);
+    }
+
+    .tally.trio article:first-child {
+        border-top: 0;
     }
 
     .top .wrap {
