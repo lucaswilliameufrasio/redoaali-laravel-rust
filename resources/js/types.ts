@@ -31,3 +31,14 @@ export type Pickup = {
     pickup_until: string;
     pickup_instructions: string;
 };
+
+export type Offer = {
+    id: number;
+    name_product: string;
+    amount: number;
+    available_from: string;
+    available_until: string;
+    name_place: string;
+    address: string;
+    business_name: string;
+};
