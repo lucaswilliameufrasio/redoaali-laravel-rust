@@ -1,22 +1,92 @@
 # RedoaAli
 
-O RedoaAli conecta mercados, atacados e feiras que doam alimentos a instituições
-que podem recebê-los. O aplicativo usa Laravel for Rust 0.2.0, PostgreSQL,
-Inertia e Svelte 5. A referência de comportamento é
-[o RedoaAli original no commit `402e395`](https://github.com/lucaswilliameufrasio/redoaali/tree/402e3951f2c8fe624204fd686fac5b312eda484c).
+[![CI](https://github.com/lucaswilliameufrasio/redoaali-laravel-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/lucaswilliameufrasio/redoaali-laravel-rust/actions/workflows/ci.yml)
 
-## Interface
+**Rede de doação de alimentos.** O RedoaAli liga mercados, atacados e feiras
+que têm alimento sobrando a instituições e ONGs que podem recebê-lo. Ele cobre
+o caminho inteiro, do cadastro da oferta até a retirada no balcão.
 
-A direção visual, os tokens e as regras de componentes estão em
+![Tela inicial do RedoaAli](docs/screenshots/home.png)
+
+## O nome
+
+**RedoaAli** junta três sílabas: **Re**de de **Doa**ção de **Ali**mentos. O
+rodapé de todas as telas repete a frase por extenso: "rede de doação de
+alimentos em Santarém, Pará".
+
+## O problema
+
+Banca de feira e gôndola de mercado descartam todo dia alimento que ainda
+serve: a fruta madura demais para vender, o lote perto do vencimento, a sobra
+do fim da feira. Do outro lado da cidade, cozinhas comunitárias, abrigos e
+ONGs precisam desse alimento e não ficam sabendo que ele existe.
+
+A doação costuma emperrar em três pontos:
+
+- **Ninguém sabe o que está disponível.** A oferta circula de boca em boca e
+  chega tarde.
+- **A retirada tem hora.** Alimento perecível precisa ser buscado numa janela
+  curta, no endereço certo.
+- **Duas instituições disputam o mesmo lote.** Sem reserva, quem chega por
+  último encontra a banca vazia.
+
+## Como o RedoaAli resolve
+
+| Quem | O que faz |
+| --- | --- |
+| **Doador** (mercado, atacado, feira) | Cadastra endereços de retirada e publica o alimento, a quantidade, a janela de horário e as instruções. Vê quem reservou, com contato, e exporta as reservas em CSV. |
+| **Beneficiário** (instituição, ONG) | Vê só as ofertas ainda dentro da janela, monta o carrinho, confirma a reserva e consulta local, horário e instruções de retirada. |
+| **Administração** | Confere e ativa cada organização antes do primeiro acesso, acompanha o painel e audita as mudanças. Pode desativar uma conta, e a sessão perde o acesso na hora. |
+
+A reserva é atômica: o estoque e a janela são conferidos dentro da mesma
+transação, então duas instituições nunca levam a mesma última unidade. Cada
+reserva avisa por e-mail o doador e a instituição.
+
+### Por dentro
+
+| Catálogo de ofertas (beneficiário) | Painel da administração |
+| --- | --- |
+| ![Catálogo de ofertas](docs/screenshots/catalogo.png) | ![Painel da administração com a entrega de avisos](docs/screenshots/admin.png) |
+
+<p align="center">
+  <img src="docs/screenshots/home-mobile.png" alt="Tela inicial no celular" width="280">
+</p>
+
+A interface segue a direção "banca de feira": etiqueta de preço, papel kraft e
+cartaz condensado. Tokens e regras estão em
 [docs/design-system.md](docs/design-system.md).
 
-## Desenvolvimento local
+## Origem
 
-Requer Rust 1.99+, Node.js 26, Docker Compose e, para os comandos curtos,
-Laravel CLI 0.5.x. O scaffold foi criado com `laravel new redoaali-laravel-rust --rust`
-no diretório pai, pois a CLI 0.5.1 rejeitou `laravel new . --rust`.
+O RedoaAli nasceu em 2018, na disciplina de Programação Web, como um app em
+Laravel 5.7 com Vue 2
+([repositório original](https://github.com/lucaswilliameufrasio/redoaali/tree/402e3951f2c8fe624204fd686fac5b312eda484c)).
+Esta versão o refaz do zero em **[Laravel for Rust](https://github.com/laravel/rust)**
+e mantém o comportamento original. A ela se somam reserva com controle de
+estoque, janela de retirada, auditoria, exportação CSV e avisos por e-mail.
 
-Em Bash, gere ou carregue as variáveis da sua instalação de desenvolvimento:
+## Stack
+
+- **Laravel for Rust 0.2** (crate `laravel-rust`), um framework full-stack em Rust
+- **PostgreSQL 18** para dados, outbox e trilha de auditoria somente de inclusão
+- **NATS JetStream** para jobs duráveis, deduplicação e dead letter
+- **Inertia + Svelte 5 + TypeScript**, com build pelo Vite
+- **[Sabiá](https://sabiah.lucaswilliameufrasio.com)**, o gateway de e-mail ([ADR 0001](docs/adr/0001-notification-gateway.md))
+
+```text
+reserva ──► outbox (mesma transação) ──► relay ──► JetStream ──► worker ──► Sabiá
+                                                        │                   │
+                                                  dead letter      recibo por destinatário
+                                                        └──────► monitor ──► alerta (ntfy)
+```
+
+## Rodando localmente
+
+Requer Rust 1.99+, Node.js 26, Docker Compose e, para os comandos curtos, a
+Laravel CLI 0.5.x. Sem a CLI, troque `laravel <comando>` por
+`cargo run -- <comando>`.
+
+Em Bash, gere as variáveis da sua instalação de desenvolvimento:
 
 ```bash
 export APP_URL=http://127.0.0.1:8000
@@ -30,15 +100,9 @@ export REDOAALI_ADMIN_EMAIL=admin@redoaali.test
 read -rs -p 'Senha inicial do administrador (mín. 12 caracteres): ' REDOAALI_ADMIN_PASSWORD
 export REDOAALI_ADMIN_PASSWORD
 export REDOAALI_NOTIFY_DRIVER=log
-# Para envio real, troque por sabia e configure a chave:
-# export REDOAALI_SABIA_URL=https://sabiah.lucaswilliameufrasio.com
-# export REDOAALI_SABIA_API_KEY=sb_live_...
 ```
 
-Reutilize a mesma chave de aplicativo e senhas do Compose entre reinícios. A
-migração cria os três níveis de acesso; o seed cria o administrador sem
-substituir sua senha quando executado novamente. As contas autônomas nascem
-inativas e só entram depois que o administrador as ativa.
+Reutilize a mesma chave e as mesmas senhas entre reinícios. Depois:
 
 ```bash
 docker compose up -d --wait
@@ -50,59 +114,50 @@ laravel redoaali:nats-setup
 laravel serve
 ```
 
-Abra `http://127.0.0.1:8000`. Use `cargo run -- <comando>` se preferir executar
-sem a CLI. Para aplicar alterações da interface, reconstrua os assets e
-reinicie o servidor. O Compose também expõe o monitor NATS em `127.0.0.1:8222`.
-Se alguma porta estiver em uso, ajuste `REDOAALI_POSTGRES_PORT`,
+Abra `http://127.0.0.1:8000` e entre com o administrador. As contas de doador e
+de beneficiário nascem inativas, e o administrador as ativa em **Gerenciar
+usuários**. Depois de mudar a interface, rode `npm run build` de novo.
+
+Se uma porta estiver ocupada, ajuste `REDOAALI_POSTGRES_PORT`,
 `REDOAALI_NATS_PORT` ou `REDOAALI_NATS_MONITOR_PORT` e a URL correspondente.
 
-Em outro terminal, com o mesmo ambiente, execute `laravel schedule:work` para
-rodar o relay e o worker a cada dez segundos. Para executar manualmente:
+### Tarefas em segundo plano
 
-```bash
-laravel redoaali:digest
-laravel redoaali:relay
-laravel redoaali:work
-```
+Em outro terminal, com o mesmo ambiente, rode `laravel schedule:work`. Ele
+executa:
 
-O digest cobre a semana anterior em Santarém e é enfileirado uma vez por semana.
-Os horários das ofertas também usam `America/Santarem`. O catálogo expira as
-ofertas automaticamente; a confirmação revalida a janela e o estoque dentro
-da transação. O histórico de retirada mantém a descrição, o local e a janela
-combinados na hora da reserva, inclusive após uma edição ou exclusão do produto.
+| Comando | Frequência | Função |
+| --- | --- | --- |
+| `redoaali:relay` | 10 s | Publica o outbox no JetStream com `Nats-Msg-Id`. |
+| `redoaali:work` | 10 s | Consome os jobs, envia os avisos e trata dead letters. |
+| `redoaali:monitor` | 1 min | Alerta sobre dead letters, avisos recusados e outbox parado. |
+| `redoaali:digest` | 1 h | Enfileira o resumo semanal da administração (uma vez por semana). |
 
-### Eventos e jobs
+Os horários seguem `America/Santarem`.
 
-- `redoaali.reservation.created` e `redoaali.jobs.admin-digest` vão para o
-  stream `REDOAALI_JOBS`. O consumidor pull confirma a mensagem depois de
-  gravar o recibo de notificação em `job_receipts`. O driver é de log; não
-  envia e-mail externo.
-- `redoaali.product.updated`, `redoaali.audit.*` e `redoaali.jobs.dead-letter`
-  vão para `REDOAALI_EVENTS`. `audit_log` guarda ator, ação e antes/depois.
-- O relay publica com `Nats-Msg-Id` e só preenche `published_at` após o
-  reconhecimento do broker. O JetStream deduplica por 24 horas; a chave
-  primária do recibo impede outra notificação mesmo fora dessa janela.
-- Depois de cinco entregas sem confirmação, o worker processa o aviso
-  durável do JetStream e grava um evento de dead letter no outbox. A próxima
-  execução do relay publica o evento.
+## Avisos por e-mail
 
-### Notificações
+O driver padrão é `log`: ele registra o template e a chave de idempotência, mas
+nunca o destinatário. Para enviar de verdade, use `REDOAALI_NOTIFY_DRIVER=sabia`,
+`REDOAALI_SABIA_API_KEY` e, se precisar, `REDOAALI_SABIA_URL`.
 
-O driver padrão é `log`. Para enviar de verdade, configure
-`REDOAALI_NOTIFY_DRIVER=sabia`, `REDOAALI_SABIA_API_KEY` e, se necessário,
-`REDOAALI_SABIA_URL`. O worker envia e-mail ao doador e à instituição em cada
-reserva e o resumo semanal para `REDOAALI_ADMIN_EMAIL`.
+- Cada reserva gera um aviso para cada doador envolvido e um para a
+  instituição. **Cada destinatário tem o próprio recibo** em
+  `notification_receipts`, e `job_receipts` guarda o resumo do evento.
+- Falha transitória (429, 5xx, conexão) deixa a mensagem sem confirmação. O
+  JetStream reentrega, e só os destinatários ainda pendentes recebem, com a
+  mesma `Idempotency-Key`.
+- Falha permanente (401, 403, 404, 409, 422) marca só aquele destinatário como
+  `failed`, e os outros recebem normalmente. Depois de corrigir a
+  configuração, reenvie apenas os que falharam:
 
-`job_receipts.status` registra `logged`, `sent` ou `failed`; falhas transitórias
-(429, 5xx, conexão) não confirmam a mensagem e o JetStream reentrega com a mesma
-`Idempotency-Key`, então o Sabiá não duplica. Falhas permanentes (401, 403, 404,
-409, 422) viram `failed` com o erro e são confirmadas para não repetir um erro
-de configuração.
+  ```bash
+  laravel redoaali:notifications-retry
+  ```
 
 Ativação no Sabiá (fora do repositório):
 
-1. criar o perfil de e-mail com o domínio remetente verificado (Cloudflare,
-   Resend, MillionSend ou SES);
+1. criar o perfil de e-mail com o domínio remetente verificado;
 2. criar a aplicação e a chave `sb_live_…`;
 3. publicar os templates de `sabia/templates.json` com a chave de deploy:
 
@@ -115,21 +170,45 @@ Ativação no Sabiá (fora do repositório):
    rm /tmp/sabia-templates-apply.json
    ```
 
-   `SABIA_BASE_URL` é a URL do Sabiá (a mesma de
-   `REDOAALI_SABIA_URL`). Se quiser restringir os templates a uma aplicação,
-   troque `"application_id": null` pelo UUID dela antes do apply.
+SMS não está habilitado: ele exige consentimento registrado de cada destinatário.
 
-SMS não está habilitado: exige consentimento registrado por destinatário.
+## Operação e observabilidade
 
-## Validação local
+**Métricas.** Com `REDOAALI_METRICS_TOKEN` definido, `GET /api/metrics`
+responde no formato Prometheus para quem enviar `Authorization: Bearer <token>`.
+Sem o token, a rota responde 404.
 
-Execute contra PostgreSQL e JetStream **dedicados a testes**, usando as mesmas
-variáveis de conexão acima. O usuário PostgreSQL precisa de permissão para
-criar bancos: o teste de concorrência usa conexões reais e um banco descartável.
-A suíte provisiona os streams no broker isolado.
+| Métrica | Tipo | O que mede |
+| --- | --- | --- |
+| `redoaali_outbox_pending` | gauge | Eventos ainda não publicados |
+| `redoaali_outbox_oldest_pending_seconds` | gauge | Idade do evento pendente mais antigo |
+| `redoaali_notifications_total{status}` | counter | Recibos por destinatário: `sent`, `logged`, `failed` |
+| `redoaali_dead_letters_total` | counter | Jobs que esgotaram as entregas |
+| `redoaali_jetstream_up` | gauge | Se o JetStream respondeu nesta coleta |
+| `redoaali_jobs_pending`, `_ack_pending`, `_redelivered` | gauge | Estado do consumidor de jobs |
+| `redoaali_dead_letter_advisories_pending` | gauge | Avisos de dead letter na fila |
+
+**Alertas.** O `redoaali:monitor` publica em um tópico compatível com ntfy,
+como um tópico do Sabiá ou o próprio ntfy, definido em `REDOAALI_ALERT_URL`
+(com `REDOAALI_ALERT_TOKEN`, se o tópico exigir). Ele alerta:
+
+- uma vez por dead letter nova;
+- uma vez por aviso recusado de forma permanente;
+- quando o outbox fica parado por mais de 5 minutos, repetindo no máximo a
+  cada 30 minutos.
+
+Sem a URL, o alerta vai só para o log, com nível `error`. Se o tópico falhar,
+o alerta continua pendente para a próxima execução.
+
+**Painel.** A tela de administração mostra os eventos na fila, os avisos
+recusados e os jobs esgotados das últimas 24 horas.
+
+## Qualidade
+
+Rode contra PostgreSQL e NATS **dedicados a testes**, com as variáveis de
+conexão acima. O usuário do PostgreSQL precisa poder criar bancos.
 
 ```bash
-npm ci
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
@@ -138,24 +217,26 @@ npm run build
 ```
 
 Os testes cobrem papéis, isolamento por dono, validação, expiração, estoque,
-repetição idempotente, disputa simultânea pela última unidade, trilha de
-auditoria, deduplicação e dead letter no JetStream.
+reserva idempotente, disputa simultânea pela última unidade, trilha de
+auditoria, JetStream (deduplicação e dead letter), recibos por destinatário,
+métricas e alertas.
 
-### Roteiro de aceite no navegador
+Os testes no navegador exigem o app rodando com o banco semeado (detalhes em
+[tests/e2e/README.md](tests/e2e/README.md)):
 
-Executado com Chromium e dados fictícios contra o servidor local:
+- `npm run e2e` percorre as jornadas dos três papéis. Em cada tela ele roda o
+  **axe com as regras WCAG 2.2 AA**, confere se há rolagem horizontal e, nos
+  formulários, percorre os campos com Tab para conferir se o foco fica visível.
+  O relatório sai em `storage/e2e/a11y.json`.
+- `npm run e2e:visual` compara cinco telas públicas em **390 px e 360 px** com
+  as imagens de referência em `tests/e2e/visual/`. O navegador roda na imagem
+  Docker do Playwright fixada no `package.json`, então a renderização é a mesma
+  em qualquer máquina. Para aceitar uma mudança intencional, rode com
+  `E2E_UPDATE_SNAPSHOTS=1`.
 
-1. **Administrador:** entrou pelo seed, ativou as duas contas que haviam sido
-   bloqueadas no login, consultou o painel, editou e excluiu um produto e
-   desativou a instituição. A sessão da instituição recebeu HTTP 403 no
-   acesso seguinte.
-2. **Doador:** cadastrou a organização, entrou após a ativação, criou e
-   editou um endereço, publicou três unidades com instruções e viu o
-   contato da instituição após ela reservar duas unidades.
-3. **Beneficiário:** cadastrou a instituição, entrou após a ativação, abriu
-   a oferta, adicionou ao carrinho, ajustou a quantidade para duas
-   unidades, confirmou e abriu a reserva com instruções e horário de retirada.
+O [workflow de CI](.github/workflows/ci.yml) roda tudo isso a cada push e pull
+request, com credenciais geradas na hora e sem secrets.
 
-Um POST sem token retornou HTTP 419 no servidor local.
+## Licença
 
-**Backlog:** um canal externo para notificações, se aprovado.
+MIT. Veja [LICENSE.md](LICENSE.md).
