@@ -141,5 +141,5 @@ antes de autorizar qualquer troca.
 - SMS não está habilitado: exige consentimento registrado e perfil SMS no Sabiá.
 - O resumo semanal depende de `REDOAALI_ADMIN_EMAIL`; o worker enfileira uma vez
   por semana.
-- O workflow de CI (`.github/workflows/ci.yml`) roda o gate em push e pull
-  request; ele não substitui a validação local do commit que será implantado.
+- O workflow de CI (`.github/workflows/ci.yml`) é manual (`workflow_dispatch`);
+  a validação padrão é local e amarrada ao SHA.
