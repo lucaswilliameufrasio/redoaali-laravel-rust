@@ -9,7 +9,7 @@ o gate antes de implantar.
 
 - VPS Linux com Docker Engine e Compose v2.
 - DNS: registro `A`/`AAAA` de `DOMAIN` apontando para o VPS.
-- Portas 80 e 443 liberadas. Não exponha 5432, 4222 ou 8222.
+- Portas 80 e 443 liberadas. Não exponha 5432, 4222, 8222 ou 9090.
 - 2 vCPU e 2 GB de RAM como mínimo confortável; 4 GB se o build for feito no
   próprio VPS.
 
@@ -30,8 +30,8 @@ Preencha `.env.prod`:
 - `REDOAALI_ADMIN_EMAIL` e uma senha forte em `REDOAALI_ADMIN_PASSWORD`;
 - `REDOAALI_METRICS_TOKEN` com `openssl rand -hex 24` (sem ele, `/api/metrics`
   responde 404);
-- `REDOAALI_ALERT_URL` e `REDOAALI_ALERT_TOKEN` se quiser alertas em um tópico
-  ntfy/Sabiá; sem URL, o monitor grava só no log;
+- `REDOAALI_ALERT_CHANNEL` (`discord` ou `telegram`) e o destino da aplicação
+  no Sabiá; vazio significa alertas apenas no log;
 - `REDOAALI_SABIA_API_KEY` com a chave `sb_live_…` da aplicação no Sabiá.
 
 No painel do Sabiá, antes do primeiro envio:
@@ -70,9 +70,13 @@ e consumidores duráveis; pode ser repetido.
 docker compose --env-file .env.prod -f compose.prod.yaml ps
 curl -fsS "https://$DOMAIN/up"
 set -a; . ./.env.prod; set +a
-curl -fsS -H "Authorization: Bearer $REDOAALI_METRICS_TOKEN" "https://$DOMAIN/api/metrics" | head
+test "$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/metrics")" = 404
+curl -fsS -H "Authorization: Bearer $REDOAALI_METRICS_TOKEN" "http://127.0.0.1:9090/api/metrics" | head
 docker compose --env-file .env.prod -f compose.prod.yaml logs --tail=50 app worker
 ```
+
+O endpoint de métricas não fica no domínio público: o Caddy responde 404 e
+expõe apenas `127.0.0.1:9090` no host. Não libere essa porta no firewall.
 
 No navegador: entre como administrador, cadastre doador e beneficiário,
 ative as duas contas, publique uma oferta, reserve e confirme a retirada.
@@ -128,7 +132,8 @@ antes de autorizar qualquer troca.
 - Fila parada: verifique `outbox` com `published_at IS NULL`, logs do worker e
   `job_receipts.status = 'failed'`.
 - Alertas: o `redoaali:monitor` roda a cada minuto pelo `schedule:work` e
-  publica em `REDOAALI_ALERT_URL`; sem a URL, só registra no log.
+  publica pelo Sabiá no canal de `REDOAALI_ALERT_CHANNEL`; sem canal, só
+  registra no log.
 - Template ausente: `404 TEMPLATE_NOT_FOUND` no Sabiá significa que o apply não
   rodou ou a chave/locale está errada.
 - Chave inválida: `401`/`403` no Sabiá viram `failed` com o `error_code`; corrija

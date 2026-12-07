@@ -77,7 +77,7 @@ estoque, janela de retirada, auditoria, exportação CSV e avisos por e-mail.
 reserva ──► outbox (mesma transação) ──► relay ──► JetStream ──► worker ──► Sabiá
                                                         │                   │
                                                   dead letter      recibo por destinatário
-                                                        └──────► monitor ──► alerta (ntfy)
+                                                        └──────► monitor ──► alerta (Sabiá: Discord/Telegram)
 ```
 
 ## Rodando localmente
@@ -86,21 +86,16 @@ Requer Rust 1.99+, Node.js 26, Docker Compose e, para os comandos curtos, a
 Laravel CLI 0.5.x. Sem a CLI, troque `laravel <comando>` por
 `cargo run -- <comando>`.
 
-Em Bash, gere as variáveis da sua instalação de desenvolvimento:
+O script grava as variáveis em `.env` com permissão 600 e preserva valores
+existentes. Ele pergunta a senha inicial do administrador:
 
 ```bash
-export APP_URL=http://127.0.0.1:8000
-export APP_KEY="base64:$(openssl rand -base64 32)"
-export REDOAALI_POSTGRES_PASSWORD="$(openssl rand -hex 24)"
-export DATABASE_URL="postgres://redoaali:${REDOAALI_POSTGRES_PASSWORD}@127.0.0.1:5433/redoaali"
-export REDOAALI_NATS_USER=redoaali
-export REDOAALI_NATS_PASSWORD="$(openssl rand -hex 24)"
-export REDOAALI_NATS_URL=nats://127.0.0.1:4222
-export REDOAALI_ADMIN_EMAIL=admin@redoaali.test
-read -rs -p 'Senha inicial do administrador (mín. 12 caracteres): ' REDOAALI_ADMIN_PASSWORD
-export REDOAALI_ADMIN_PASSWORD
-export REDOAALI_NOTIFY_DRIVER=log
+./ops/local-env.sh
 ```
+
+`docker compose` e `laravel` leem o `.env`; não é preciso exportar nada no
+shell. Se o script rodar sem terminal, ele gera a senha do administrador e
+avisa para lê-la em `.env`. O `REDOAALI_METRICS_TOKEN` também é gerado.
 
 Reutilize a mesma chave e as mesmas senhas entre reinícios. Depois:
 
@@ -182,7 +177,11 @@ SMS não está habilitado: ele exige consentimento registrado de cada destinatá
 
 **Métricas.** Com `REDOAALI_METRICS_TOKEN` definido, `GET /api/metrics`
 responde no formato Prometheus para quem enviar `Authorization: Bearer <token>`.
-Sem o token, a rota responde 404.
+Sem o token, a rota responde 404. Em produção o domínio público responde 404
+em `/api/metrics`; o Caddy expõe o endpoint apenas em `127.0.0.1:9090`. Não
+publique essa porta: para um Prometheus externo use VPN/SSH tunnel e mantenha o
+token. Localmente o servidor escuta em loopback e o endpoint usa o token do
+`.env`.
 
 | Métrica | Tipo | O que mede |
 | --- | --- | --- |
@@ -194,17 +193,18 @@ Sem o token, a rota responde 404.
 | `redoaali_jobs_pending`, `_ack_pending`, `_redelivered` | gauge | Estado do consumidor de jobs |
 | `redoaali_dead_letter_advisories_pending` | gauge | Avisos de dead letter na fila |
 
-**Alertas.** O `redoaali:monitor` publica em um tópico compatível com ntfy,
-como um tópico do Sabiá ou o próprio ntfy, definido em `REDOAALI_ALERT_URL`
-(com `REDOAALI_ALERT_TOKEN`, se o tópico exigir). Ele alerta:
+**Alertas.** O `redoaali:monitor` publica pelo Sabiá em **Discord** ou
+**Telegram**, conforme `REDOAALI_ALERT_CHANNEL`, usando o template
+`redoaali.ops-alert`. Configure o destino da aplicação (webhook do Discord ou
+bot/chat do Telegram) no painel do Sabiá. Ele alerta:
 
 - uma vez por dead letter nova;
 - uma vez por aviso recusado de forma permanente;
 - quando o outbox fica parado por mais de 5 minutos, repetindo no máximo a
   cada 30 minutos.
 
-Sem a URL, o alerta vai só para o log, com nível `error`. Se o tópico falhar,
-o alerta continua pendente para a próxima execução.
+Sem `REDOAALI_ALERT_CHANNEL`, o alerta vai só para o log, com nível `error`.
+Se o envio falhar, o alerta continua pendente para a próxima execução.
 
 **Painel.** A tela de administração mostra os eventos na fila, os avisos
 recusados e os jobs esgotados das últimas 24 horas.

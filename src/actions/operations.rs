@@ -4,7 +4,7 @@ use laravel::db;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::config::services::Operations;
+use crate::config::services::{Notifications, Operations};
 use crate::services::alerts::{self, Alert};
 use crate::services::jetstream::QueueStats;
 
@@ -130,7 +130,7 @@ pub async fn metrics(queue: Option<QueueStats>) -> laravel::Result<String> {
 }
 
 /// Raise an alert for new dead letters, new permanent notification failures and a stalled outbox.
-pub async fn monitor(settings: &Operations) -> laravel::Result<usize> {
+pub async fn monitor(settings: &Operations, notifications: &Notifications) -> laravel::Result<usize> {
     let mut raised = 0;
 
     let dead_letters = db::transaction(async |_| {
@@ -145,6 +145,7 @@ pub async fn monitor(settings: &Operations) -> laravel::Result<usize> {
         if count > 0 {
             alerts::send(
                 settings,
+                notifications,
                 &Alert {
                     title: "RedoaAli: job em dead letter",
                     body: format!(
@@ -173,6 +174,7 @@ pub async fn monitor(settings: &Operations) -> laravel::Result<usize> {
         if count > 0 {
             alerts::send(
                 settings,
+                notifications,
                 &Alert {
                     title: "RedoaAli: notificacao com falha permanente",
                     body: format!(
@@ -203,6 +205,7 @@ pub async fn monitor(settings: &Operations) -> laravel::Result<usize> {
             if due {
                 alerts::send(
                     settings,
+                    notifications,
                     &Alert {
                         title: "RedoaAli: outbox parado",
                         body: format!(

@@ -1,7 +1,7 @@
 use laravel::console::{Console, command};
 
 use crate::actions::{digest, operations};
-use crate::config::services::{Nats, Operations};
+use crate::config::services::{Nats, Notifications, Operations};
 use crate::services::jetstream::{self, Broker};
 
 async fn connect() -> laravel::Result<Broker> {
@@ -52,7 +52,8 @@ async fn weekly_digest() -> laravel::Result<()> {
 #[command("redoaali:monitor")]
 async fn monitor(console: &mut Console) -> laravel::Result<()> {
     let settings = laravel::config().section::<Operations>().clone();
-    let raised = operations::monitor(&settings).await?;
+    let notifications = laravel::config().section::<Notifications>().clone();
+    let raised = operations::monitor(&settings, &notifications).await?;
     console.info(format!("Alertas emitidos: {raised}."));
     Ok(())
 }

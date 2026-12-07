@@ -77,6 +77,42 @@
                 { "key": "reservations", "label": "Reservas na semana anterior", "type": "number", "required": true }
             ],
             "preview_data": { "week_start": "2026-12-07", "reservations": 12 }
+        },
+        {
+            "id": "redoaali-ops-alert-discord-v1",
+            "application_id": null,
+            "template_key": "redoaali.ops-alert",
+            "name": "RedoaAli — alerta operacional (Discord)",
+            "channel": "discord",
+            "locale": "pt-BR",
+            "editor_mode": "text",
+            "text_source": "{{title}}\n\n{{text}}",
+            "variables": [
+                { "key": "title", "label": "Título do alerta", "type": "string", "required": true },
+                { "key": "text", "label": "Detalhe do alerta", "type": "string", "required": true }
+            ],
+            "preview_data": {
+                "title": "RedoaAli: outbox parado",
+                "text": "12 evento(s) aguardam publicação há 10 min. Verifique redoaali:relay e o NATS."
+            }
+        },
+        {
+            "id": "redoaali-ops-alert-telegram-v1",
+            "application_id": null,
+            "template_key": "redoaali.ops-alert",
+            "name": "RedoaAli — alerta operacional (Telegram)",
+            "channel": "telegram",
+            "locale": "pt-BR",
+            "editor_mode": "text",
+            "text_source": "{{title}}\n\n{{text}}",
+            "variables": [
+                { "key": "title", "label": "Título do alerta", "type": "string", "required": true },
+                { "key": "text", "label": "Detalhe do alerta", "type": "string", "required": true }
+            ],
+            "preview_data": {
+                "title": "RedoaAli: notificacao com falha permanente",
+                "text": "2 notificação(ões) foram recusadas pelo gateway. Corrija a configuração."
+            }
         }
     ]
 }

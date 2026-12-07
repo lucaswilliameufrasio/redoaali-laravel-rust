@@ -23,6 +23,9 @@ segunda fila de notificações em banco: `job_receipts` registra o resultado por
 evento (`sent`, `logged` ou `failed`) e a chave de idempotência do Sabiá absorve
 reenvios após falha transitória.
 
+Alertas operacionais usam o mesmo gateway, com templates de texto para Discord
+e Telegram (`REDOAALI_ALERT_CHANNEL`); ntfy não é necessário.
+
 ## Alternativas
 
 - **Resend, SES, SendGrid ou MillionSend direto:** exigiriam um adapter e uma

@@ -38,8 +38,6 @@ pub struct Notifications {
 pub struct Operations {
     #[env("REDOAALI_METRICS_TOKEN")]
     pub metrics_token: Option<String>,
-    #[env("REDOAALI_ALERT_URL")]
-    pub alert_url: Option<String>,
-    #[env("REDOAALI_ALERT_TOKEN")]
-    pub alert_token: Option<String>,
+    #[env("REDOAALI_ALERT_CHANNEL")]
+    pub alert_channel: Option<String>,
 }

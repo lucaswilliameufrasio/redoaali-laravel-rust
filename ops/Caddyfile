@@ -8,5 +8,17 @@
 		-Server
 	}
 
+	@metrics path /api/metrics
+	respond @metrics 404
+
 	reverse_proxy app:8000
+}
+
+# Métricas apenas no loopback do host; não publique esta porta.
+:9090 {
+	@metrics path /api/metrics
+	handle @metrics {
+		reverse_proxy app:8000
+	}
+	respond 404
 }

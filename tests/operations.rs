@@ -1,7 +1,7 @@
 mod support;
 
 use app::actions::operations;
-use app::config::services::Operations;
+use app::config::services::{Notifications, Operations};
 use app::models::user::ADMIN;
 use laravel::db;
 use laravel::http::client;
@@ -27,8 +27,15 @@ fn without_metrics() -> Application {
 fn alerting() -> Operations {
     Operations {
         metrics_token: None,
-        alert_url: Some("https://alerts.example/t/redoaali-ops".into()),
-        alert_token: Some("tk_test".into()),
+        alert_channel: Some("discord".into()),
+    }
+}
+
+fn sabia() -> Notifications {
+    Notifications {
+        driver: "sabia".into(),
+        url: "https://sabiah.example".into(),
+        api_key: Some("sb_test".into()),
     }
 }
 
@@ -89,44 +96,62 @@ async fn admin_overview_shows_delivery_health(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn monitor_alerts_each_dead_letter_and_failure_once(_app: Application) -> laravel::Result<()> {
-    let http = client::fake().with("alerts.example/*", 200);
+    let http = client::fake().with("sabiah.example/*", 202);
     db::query!("INSERT INTO dead_letter_receipts (stream_sequence) VALUES (41), (42)")
         .insert()
         .await?;
     failed_notification().await?;
 
-    assert_eq!(operations::monitor(&alerting()).await?, 2);
+    assert_eq!(operations::monitor(&alerting(), &sabia()).await?, 2);
     http.assert_sent_count(2);
     http.assert_sent(|request| {
-        request.url() == "https://alerts.example/t/redoaali-ops"
-            && request.header("title") == Some("RedoaAli: job em dead letter")
-            && request.header("authorization") == Some("Bearer tk_test")
-            && String::from_utf8_lossy(request.body()).contains("2 job(s)")
+        request.url() == "https://sabiah.example/v1/messages"
+            && request.header("authorization") == Some("Bearer sb_test")
+            && request.header("idempotency-key").is_some()
+            && request.data()["channel"] == "discord"
+            && request.data()["template"] == "redoaali.ops-alert"
+            && request.data()["data"]["title"] == "RedoaAli: job em dead letter"
+            && request.data()["data"]["text"]
+                .as_str()
+                .is_some_and(|text| text.contains("2 job(s)"))
     });
-    http.assert_sent(|request| request.header("title") == Some("RedoaAli: notificacao com falha permanente"));
+    http.assert_sent(|request| request.data()["data"]["title"] == "RedoaAli: notificacao com falha permanente");
 
-    assert_eq!(operations::monitor(&alerting()).await?, 0);
+    assert_eq!(operations::monitor(&alerting(), &sabia()).await?, 0);
     failed_notification().await?;
-    assert_eq!(operations::monitor(&alerting()).await?, 1);
+    assert_eq!(operations::monitor(&alerting(), &sabia()).await?, 1);
     Ok(())
 }
 
 #[laravel::test]
-async fn monitor_keeps_the_alert_pending_when_the_topic_fails(_app: Application) -> laravel::Result<()> {
+async fn monitor_keeps_the_alert_pending_when_sabia_fails(_app: Application) -> laravel::Result<()> {
     failed_notification().await?;
     {
-        let _http = client::fake().with("alerts.example/*", 503);
-        assert!(operations::monitor(&alerting()).await.is_err());
+        let _http = client::fake().with("sabiah.example/*", 503);
+        assert!(operations::monitor(&alerting(), &sabia()).await.is_err());
     }
-    let http = client::fake().with("alerts.example/*", 200);
-    assert_eq!(operations::monitor(&alerting()).await?, 1);
+    let http = client::fake().with("sabiah.example/*", 202);
+    assert_eq!(operations::monitor(&alerting(), &sabia()).await?, 1);
     http.assert_sent_count(1);
     Ok(())
 }
 
 #[laravel::test]
+async fn monitor_without_alert_channel_only_logs(_app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    failed_notification().await?;
+    let settings = Operations {
+        metrics_token: None,
+        alert_channel: None,
+    };
+    assert_eq!(operations::monitor(&settings, &sabia()).await?, 1);
+    http.assert_nothing_sent();
+    Ok(())
+}
+
+#[laravel::test]
 async fn monitor_alerts_a_stalled_outbox_and_waits_before_repeating(_app: Application) -> laravel::Result<()> {
-    let http = client::fake().with("alerts.example/*", 200);
+    let http = client::fake().with("sabiah.example/*", 202);
     db::query!(
         "INSERT INTO outbox (event_type, payload, created_at)
          VALUES ('redoaali.reservation.created', '{{}}', statement_timestamp() - interval '10 minutes')"
@@ -134,8 +159,8 @@ async fn monitor_alerts_a_stalled_outbox_and_waits_before_repeating(_app: Applic
     .insert()
     .await?;
 
-    assert_eq!(operations::monitor(&alerting()).await?, 1);
-    http.assert_sent(|request| request.header("title") == Some("RedoaAli: outbox parado"));
-    assert_eq!(operations::monitor(&alerting()).await?, 0);
+    assert_eq!(operations::monitor(&alerting(), &sabia()).await?, 1);
+    http.assert_sent(|request| request.data()["data"]["title"] == "RedoaAli: outbox parado");
+    assert_eq!(operations::monitor(&alerting(), &sabia()).await?, 0);
     Ok(())
 }
