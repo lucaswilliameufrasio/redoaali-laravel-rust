@@ -3,10 +3,10 @@ mod support;
 use app::actions::reservations::reserve;
 use app::config::services::Notifications;
 use app::models::user::{BENEFICIARY, DONOR};
-use app::services::jetstream::{Event, handle_event};
+use app::services::jetstream::{Event, handle_event, retry_failed};
 use app::services::notifications::{self, Delivery, Failure};
 use laravel::db;
-use laravel::http::client;
+use laravel::http::client::{self, Request};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -32,6 +32,36 @@ async fn reservation() -> laravel::Result<(i64, String, String)> {
     .await?;
     let id = reserve(member.id, laravel::str::uuid()).await?;
     Ok((id, donor.email, member.email))
+}
+
+async fn shared_reservation() -> laravel::Result<i64> {
+    let member = account(BENEFICIARY, "member", true).await?;
+    for label in ["donor-a", "donor-b"] {
+        let donor = account(DONOR, label, true).await?;
+        let product = offer(&donor, address(&donor).await?, "Banana", 3, 0).await?;
+        db::query!(
+            "INSERT INTO cart_items (user_id, produto_id, amount, name_product)
+             SELECT {member.id}, id, 1, name_product FROM produtos WHERE id = {product}"
+        )
+        .insert()
+        .await?;
+    }
+    reserve(member.id, laravel::str::uuid()).await
+}
+
+#[derive(db::FromRow)]
+struct RecipientReceipt {
+    template: String,
+    status: String,
+}
+
+async fn recipient_receipts(event_id: &str) -> laravel::Result<Vec<RecipientReceipt>> {
+    db::query!(
+        "SELECT template, status FROM notification_receipts
+         WHERE event_id = CAST({event_id} AS uuid) ORDER BY template, status"
+    )
+    .select_as::<RecipientReceipt>()
+    .await
 }
 
 fn event(event_type: &str, payload: serde_json::Value) -> Event {
@@ -210,5 +240,134 @@ async fn admin_digest_uses_the_configured_recipient(_app: Application) -> larave
             && request.data()["template"] == notifications::DIGEST_TEMPLATE
             && request.data()["data"]["reservations"].as_i64() == Some(4)
     });
+    Ok(())
+}
+
+#[laravel::test]
+async fn permanent_failure_for_one_recipient_still_notifies_the_others(_app: Application) -> laravel::Result<()> {
+    let id = shared_reservation().await?;
+    let http = client::fake().with("sabiah.example/*", |request: &Request| {
+        if request.data()["data"]["donor_name"] == "donor-a"
+            && request.data()["template"] == notifications::DONOR_TEMPLATE
+        {
+            client::response()
+                .status(422)
+                .json(json!({ "error_code": "RECIPIENT_REJECTED" }))
+        } else {
+            client::response()
+                .status(202)
+                .json(json!({ "delivery_id": "del-ok", "status": "queued" }))
+        }
+    });
+    let event = event("redoaali.reservation.created", json!({ "reservation_id": id }));
+    assert!(handle_event(&event, &settings(), None).await?);
+    http.assert_sent_count(3);
+
+    let receipts = recipient_receipts(&event.event_id).await?;
+    let statuses: Vec<_> = receipts
+        .iter()
+        .map(|receipt| (receipt.template.as_str(), receipt.status.as_str()))
+        .collect();
+    assert_eq!(
+        statuses,
+        [
+            (notifications::BENEFICIARY_TEMPLATE, "sent"),
+            (notifications::DONOR_TEMPLATE, "failed"),
+            (notifications::DONOR_TEMPLATE, "sent"),
+        ]
+    );
+    let summary = db::query!(
+        "SELECT status, error, delivery_id FROM job_receipts WHERE event_id = CAST({event.event_id} AS uuid)"
+    )
+    .select_one_as::<Receipt>()
+    .await?
+    .or_abort(500)?;
+    assert_eq!(summary.status, "failed");
+    assert!(summary.error.unwrap_or_default().contains("422"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn transient_failure_retries_only_the_pending_recipients(_app: Application) -> laravel::Result<()> {
+    let id = shared_reservation().await?;
+    let event = event("redoaali.reservation.created", json!({ "reservation_id": id }));
+    {
+        let _http = client::fake().with(
+            "sabiah.example/*",
+            client::sequence()
+                .push(
+                    client::response()
+                        .status(202)
+                        .json(json!({ "delivery_id": "del-1", "status": "queued" })),
+                )
+                .push(503),
+        );
+        assert!(handle_event(&event, &settings(), None).await.is_err());
+    }
+    let present = db::query!("SELECT count(*) FROM job_receipts WHERE event_id = CAST({event.event_id} AS uuid)")
+        .scalar::<i64>()
+        .await?;
+    assert_eq!(present, Some(0));
+    assert_eq!(recipient_receipts(&event.event_id).await?.len(), 1);
+
+    let http = client::fake().with(
+        "sabiah.example/*",
+        client::response()
+            .status(202)
+            .json(json!({ "delivery_id": "del-2", "status": "queued" })),
+    );
+    assert!(handle_event(&event, &settings(), None).await?);
+    http.assert_sent_count(2);
+    let receipts = recipient_receipts(&event.event_id).await?;
+    assert_eq!(receipts.len(), 3);
+    assert!(receipts.iter().all(|receipt| receipt.status == "sent"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn retry_resends_only_the_recipients_that_failed(_app: Application) -> laravel::Result<()> {
+    let id = shared_reservation().await?;
+    let event = event("redoaali.reservation.created", json!({ "reservation_id": id }));
+    {
+        let _http = client::fake().with("sabiah.example/*", |request: &Request| {
+            if request.data()["data"]["donor_name"] == "donor-a"
+                && request.data()["template"] == notifications::DONOR_TEMPLATE
+            {
+                client::response()
+                    .status(404)
+                    .json(json!({ "error_code": "TEMPLATE_NOT_FOUND" }))
+            } else {
+                client::response()
+                    .status(202)
+                    .json(json!({ "delivery_id": "del-ok", "status": "queued" }))
+            }
+        });
+        assert!(handle_event(&event, &settings(), None).await?);
+    }
+
+    let http = client::fake().with(
+        "sabiah.example/*",
+        client::response()
+            .status(202)
+            .json(json!({ "delivery_id": "del-retry", "status": "queued" })),
+    );
+    assert_eq!(retry_failed(&settings(), None).await?, 1);
+    http.assert_sent_count(1);
+    http.assert_sent(|request| request.data()["data"]["donor_name"] == "donor-a");
+    assert!(
+        recipient_receipts(&event.event_id)
+            .await?
+            .iter()
+            .all(|receipt| receipt.status == "sent")
+    );
+    let summary = db::query!(
+        "SELECT status, error, delivery_id FROM job_receipts WHERE event_id = CAST({event.event_id} AS uuid)"
+    )
+    .select_one_as::<Receipt>()
+    .await?
+    .or_abort(500)?;
+    assert_eq!(summary.status, "sent");
+    assert!(summary.error.is_none());
+    assert_eq!(retry_failed(&settings(), None).await?, 0);
     Ok(())
 }

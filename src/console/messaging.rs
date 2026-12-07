@@ -2,7 +2,7 @@ use laravel::console::{Console, command};
 
 use crate::actions::digest;
 use crate::config::services::Nats;
-use crate::services::jetstream::Broker;
+use crate::services::jetstream::{self, Broker};
 
 async fn connect() -> laravel::Result<Broker> {
     Broker::connect(laravel::config().section::<Nats>()).await
@@ -30,6 +30,15 @@ async fn relay(console: &mut Console) -> laravel::Result<()> {
 async fn work(console: &mut Console) -> laravel::Result<()> {
     let handled = connect().await?.work().await?;
     console.info(format!("Notificações registradas: {handled}."));
+    Ok(())
+}
+
+/// Resend notifications that failed permanently, after fixing the configuration that rejected them.
+#[command("redoaali:notifications-retry")]
+async fn retry_notifications(console: &mut Console) -> laravel::Result<()> {
+    let (settings, admin_email) = jetstream::delivery_settings()?;
+    let retried = jetstream::retry_failed(&settings, admin_email.as_deref()).await?;
+    console.info(format!("Eventos reprocessados: {retried}."));
     Ok(())
 }
 
