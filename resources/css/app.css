@@ -484,6 +484,7 @@ input[type="number"] {
 }
 
 input:focus,
+input:focus-within,
 select:focus,
 textarea:focus {
     outline: 3px solid var(--pimentao);
