@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::actions::audit;
-use crate::config::services::Nats;
+use crate::config::services::{AdminSeed, Nats, Notifications};
+use crate::services::notifications::{self, Delivery, Failure};
 
 const JOBS: &str = "REDOAALI_JOBS";
 const EVENTS: &str = "REDOAALI_EVENTS";
@@ -44,11 +45,11 @@ struct OutboxRow {
 }
 
 #[derive(Serialize, Deserialize)]
-struct Event {
-    event_id: String,
-    event_type: String,
-    payload: Value,
-    created_at: String,
+pub struct Event {
+    pub event_id: String,
+    pub event_type: String,
+    pub payload: Value,
+    pub created_at: String,
 }
 
 #[derive(Deserialize)]
@@ -191,6 +192,30 @@ impl Broker {
     }
 
     pub async fn work(&self) -> laravel::Result<usize> {
+        let settings = {
+            let config = laravel::config();
+            let section = config.section::<Notifications>();
+            Notifications {
+                driver: section.driver.clone(),
+                url: section.url.clone(),
+                api_key: section.api_key.clone(),
+            }
+        };
+        if !matches!(settings.driver.as_str(), "log" | "sabia") {
+            return Err(laravel::Error::msg(format!(
+                "Unsupported notification driver: {}",
+                settings.driver
+            )));
+        }
+        if settings.driver == "sabia" && settings.api_key.as_deref().unwrap_or_default().is_empty() {
+            return Err(laravel::Error::msg(
+                "REDOAALI_SABIA_API_KEY is required for the sabia driver",
+            ));
+        }
+        let admin_email = {
+            let config = laravel::config();
+            config.section::<AdminSeed>().email.clone()
+        };
         let (stream, consumer) = self.consumer(JOBS, WORKER).await?;
         let (_, dead_letters) = self.consumer(ADVISORIES, DEAD_LETTER_WORKER).await?;
         let mut messages = consumer
@@ -203,7 +228,7 @@ impl Broker {
         let mut handled = 0;
         while let Some(message) = messages.next().await {
             let message = message.map_err(broker_error)?;
-            match record_job(&message).await {
+            match record_job(&message, &settings, admin_email.as_deref()).await {
                 Ok(added) => {
                     message.double_ack().await.map_err(broker_error)?;
                     handled += usize::from(added);
@@ -273,7 +298,11 @@ impl Broker {
     }
 }
 
-async fn record_job(message: &jetstream::Message) -> laravel::Result<bool> {
+async fn record_job(
+    message: &jetstream::Message,
+    settings: &Notifications,
+    admin_email: Option<&str>,
+) -> laravel::Result<bool> {
     let event: Event = serde_json::from_slice(&message.payload).map_err(broker_error)?;
     let key = Uuid::parse_str(&event.event_id).map_err(broker_error)?.to_string();
     let (RESERVATION_CREATED | ADMIN_DIGEST) = event.event_type.as_str() else {
@@ -291,19 +320,100 @@ async fn record_job(message: &jetstream::Message) -> laravel::Result<bool> {
             "Job subject or message ID does not match its envelope",
         ));
     }
+    handle_event(&event, settings, admin_email).await
+}
+
+pub async fn handle_event(event: &Event, settings: &Notifications, admin_email: Option<&str>) -> laravel::Result<bool> {
+    if receipt_exists(&event.event_id).await? {
+        return Ok(false);
+    }
+
+    let messages = match event.event_type.as_str() {
+        RESERVATION_CREATED => {
+            let id = event
+                .payload
+                .get("reservation_id")
+                .and_then(Value::as_i64)
+                .ok_or_else(|| laravel::Error::msg("reservation.created without reservation_id"))?;
+            notifications::for_reservation(id).await?
+        }
+        ADMIN_DIGEST => {
+            let week = event
+                .payload
+                .get("week_start")
+                .and_then(Value::as_str)
+                .ok_or_else(|| laravel::Error::msg("admin-digest without week_start"))?;
+            let reservations = event
+                .payload
+                .get("reservations")
+                .and_then(Value::as_i64)
+                .unwrap_or_default();
+            let Some(admin) = admin_email else {
+                return Err(laravel::Error::msg(
+                    "REDOAALI_ADMIN_EMAIL is required for the admin digest",
+                ));
+            };
+            vec![notifications::digest(admin, week, reservations)]
+        }
+        _ => return Err(laravel::Error::msg("Unknown job type")),
+    };
+
+    let mut status = "logged";
+    let mut delivery_id: Option<String> = None;
+    let mut error: Option<String> = None;
+    for message in &messages {
+        match notifications::send(settings, message).await {
+            Ok(Delivery::Log) => {}
+            Ok(Delivery::Queued { delivery_id: id }) => {
+                status = "sent";
+                delivery_id = Some(id);
+            }
+            Err(Failure::Permanent(message)) => {
+                status = "failed";
+                error = Some(message);
+                break;
+            }
+            Err(Failure::Transient(message)) => return Err(laravel::Error::msg(message)),
+        }
+    }
+
+    insert_receipt(event, status, error.as_deref(), delivery_id.as_deref()).await?;
+    if status == "failed" {
+        tracing::error!(
+            event_id = %event.event_id,
+            error = error.as_deref().unwrap_or_default(),
+            "Notification failed permanently"
+        );
+    } else {
+        tracing::info!(event_id = %event.event_id, status, "Notification processed");
+    }
+    Ok(true)
+}
+
+async fn receipt_exists(event_id: &str) -> laravel::Result<bool> {
+    let present = db::query!("SELECT 1 AS present FROM job_receipts WHERE event_id = CAST({event_id} AS uuid)")
+        .scalar::<i32>()
+        .await?;
+    Ok(present == Some(1))
+}
+
+async fn insert_receipt(
+    event: &Event,
+    status: &str,
+    error: Option<&str>,
+    delivery_id: Option<&str>,
+) -> laravel::Result<()> {
+    let event_id = event.event_id.as_str();
+    let event_type = event.event_type.as_str();
     let payload = event.payload.to_string();
-    let added = db::query!(
-        "INSERT INTO job_receipts (event_id, event_type, payload)
-         VALUES (CAST({key} AS uuid), {event.event_type}, CAST({payload} AS jsonb)) ON CONFLICT DO NOTHING"
+    db::query!(
+        "INSERT INTO job_receipts (event_id, event_type, payload, status, error, delivery_id)
+         VALUES (CAST({event_id} AS uuid), {event_type}, CAST({payload} AS jsonb), {status}, {error}, {delivery_id})
+         ON CONFLICT DO NOTHING"
     )
     .insert()
-    .await?
-    .rows_affected()
-        == 1;
-    if added {
-        tracing::info!(event_id = %key, event_type = %event.event_type, "RedoaAli notification recorded");
-    }
-    Ok(added)
+    .await?;
+    Ok(())
 }
 
 fn broker_error(error: impl Display) -> laravel::Error {

@@ -1,0 +1,82 @@
+{
+    "version": 1,
+    "templates": [
+        {
+            "id": "redoaali-reservation-donor-v1",
+            "application_id": null,
+            "template_key": "redoaali.reservation-donor",
+            "name": "RedoaAli — nova reserva para o doador",
+            "channel": "email",
+            "locale": "pt-BR",
+            "editor_mode": "html",
+            "subject_template": "Nova reserva #{{reservation_id}} na sua banca",
+            "html_source": "<h1>Olá, {{donor_name}}</h1><p><strong>{{beneficiary_name}}</strong> reservou:</p><p>{{items}}</p><p><strong>Retirada:</strong> {{pickup_window}}<br>{{pickup_place}}</p><p>{{pickup_instructions}}</p>",
+            "text_source": "Olá, {{donor_name}}. {{beneficiary_name}} reservou: {{items}}. Retirada: {{pickup_window}} em {{pickup_place}}. {{pickup_instructions}}",
+            "variables": [
+                { "key": "donor_name", "label": "Nome do doador", "type": "string", "required": true },
+                { "key": "beneficiary_name", "label": "Nome da instituição", "type": "string", "required": true },
+                { "key": "reservation_id", "label": "Número da reserva", "type": "string", "required": true },
+                { "key": "items", "label": "Itens reservados", "type": "string", "required": true },
+                { "key": "pickup_window", "label": "Janela de retirada", "type": "string", "required": true },
+                { "key": "pickup_place", "label": "Local de retirada", "type": "string", "required": true },
+                { "key": "pickup_instructions", "label": "Instruções de retirada", "type": "string", "required": true }
+            ],
+            "preview_data": {
+                "donor_name": "Feira do Tapajós",
+                "beneficiary_name": "Cozinha Comunitária",
+                "reservation_id": "42",
+                "items": "Banana prata — 2 un.; Manga Tommy — 1 un.",
+                "pickup_window": "07/12/2026 08:00 até 07/12/2026 12:00",
+                "pickup_place": "Box 3 — Travessa das Palmeiras, 22",
+                "pickup_instructions": "Apresente o número da reserva no box."
+            }
+        },
+        {
+            "id": "redoaali-reservation-beneficiary-v1",
+            "application_id": null,
+            "template_key": "redoaali.reservation-beneficiary",
+            "name": "RedoaAli — reserva confirmada",
+            "channel": "email",
+            "locale": "pt-BR",
+            "editor_mode": "html",
+            "subject_template": "Reserva #{{reservation_id}} confirmada",
+            "html_source": "<h1>Olá, {{beneficiary_name}}</h1><p>Sua reserva foi confirmada com <strong>{{donor_name}}</strong>:</p><p>{{items}}</p><p><strong>Retirada:</strong> {{pickup_window}}<br>{{pickup_place}}</p><p>{{pickup_instructions}}</p>",
+            "text_source": "Olá, {{beneficiary_name}}. Reserva confirmada com {{donor_name}}: {{items}}. Retirada: {{pickup_window}} em {{pickup_place}}. {{pickup_instructions}}",
+            "variables": [
+                { "key": "beneficiary_name", "label": "Nome da instituição", "type": "string", "required": true },
+                { "key": "donor_name", "label": "Nome do doador", "type": "string", "required": true },
+                { "key": "reservation_id", "label": "Número da reserva", "type": "string", "required": true },
+                { "key": "items", "label": "Itens reservados", "type": "string", "required": true },
+                { "key": "pickup_window", "label": "Janela de retirada", "type": "string", "required": true },
+                { "key": "pickup_place", "label": "Local de retirada", "type": "string", "required": true },
+                { "key": "pickup_instructions", "label": "Instruções de retirada", "type": "string", "required": true }
+            ],
+            "preview_data": {
+                "beneficiary_name": "Cozinha Comunitária",
+                "donor_name": "Feira do Tapajós",
+                "reservation_id": "42",
+                "items": "Banana prata — 2 un.; Manga Tommy — 1 un.",
+                "pickup_window": "07/12/2026 08:00 até 07/12/2026 12:00",
+                "pickup_place": "Box 3 — Travessa das Palmeiras, 22",
+                "pickup_instructions": "Apresente o número da reserva no box."
+            }
+        },
+        {
+            "id": "redoaali-admin-digest-v1",
+            "application_id": null,
+            "template_key": "redoaali.admin-digest",
+            "name": "RedoaAli — resumo semanal",
+            "channel": "email",
+            "locale": "pt-BR",
+            "editor_mode": "html",
+            "subject_template": "RedoaAli — resumo da semana de {{week_start}}",
+            "html_source": "<h1>Resumo da semana</h1><p>Semana iniciada em {{week_start}}.</p><p>Reservas concluídas nos sete dias anteriores: <strong>{{reservations}}</strong>.</p>",
+            "text_source": "Resumo da semana iniciada em {{week_start}}. Reservas concluídas nos sete dias anteriores: {{reservations}}.",
+            "variables": [
+                { "key": "week_start", "label": "Início da semana", "type": "string", "required": true },
+                { "key": "reservations", "label": "Reservas na semana anterior", "type": "number", "required": true }
+            ],
+            "preview_data": { "week_start": "2026-12-07", "reservations": 12 }
+        }
+    ]
+}

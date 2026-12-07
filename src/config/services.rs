@@ -23,3 +23,13 @@ pub struct Nats {
     #[env("REDOAALI_NATS_PASSWORD")]
     pub password: Option<String>,
 }
+
+#[derive(Clone, Section)]
+pub struct Notifications {
+    #[env("REDOAALI_NOTIFY_DRIVER", default = "log")]
+    pub driver: String,
+    #[env("REDOAALI_SABIA_URL", default = "https://sabiah.lucaswilliameufrasio.com")]
+    pub url: String,
+    #[env("REDOAALI_SABIA_API_KEY")]
+    pub api_key: Option<String>,
+}

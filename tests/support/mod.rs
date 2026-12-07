@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use app::models::User;
 use laravel::db;
 use laravel::prelude::*;

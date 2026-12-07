@@ -29,6 +29,10 @@ export REDOAALI_NATS_URL=nats://127.0.0.1:4222
 export REDOAALI_ADMIN_EMAIL=admin@redoaali.test
 read -rs -p 'Senha inicial do administrador (mín. 12 caracteres): ' REDOAALI_ADMIN_PASSWORD
 export REDOAALI_ADMIN_PASSWORD
+export REDOAALI_NOTIFY_DRIVER=log
+# Para envio real, troque por sabia e configure a chave:
+# export REDOAALI_SABIA_URL=https://sabiah.lucaswilliameufrasio.com
+# export REDOAALI_SABIA_API_KEY=sb_live_...
 ```
 
 Reutilize a mesma chave de aplicativo e senhas do Compose entre reinícios. A
@@ -81,6 +85,35 @@ combinados na hora da reserva, inclusive após uma edição ou exclusão do prod
 - Depois de cinco entregas sem confirmação, o worker processa o aviso
   durável do JetStream e grava um evento de dead letter no outbox. A próxima
   execução do relay publica o evento.
+
+### Notificações
+
+O driver padrão é `log`. Para enviar de verdade, configure
+`REDOAALI_NOTIFY_DRIVER=sabia`, `REDOAALI_SABIA_API_KEY` e, se necessário,
+`REDOAALI_SABIA_URL`. O worker envia e-mail ao doador e à instituição em cada
+reserva e o resumo semanal para `REDOAALI_ADMIN_EMAIL`.
+
+`job_receipts.status` registra `logged`, `sent` ou `failed`; falhas transitórias
+(429, 5xx, conexão) não confirmam a mensagem e o JetStream reentrega com a mesma
+`Idempotency-Key`, então o Sabiá não duplica. Falhas permanentes (401, 403, 404,
+409, 422) viram `failed` com o erro e são confirmadas para não repetir um erro
+de configuração.
+
+Ativação no Sabiá (fora do repositório):
+
+1. criar o perfil de e-mail com o domínio remetente verificado (Cloudflare,
+   Resend, MillionSend ou SES);
+2. criar a aplicação e a chave `sb_live_…`;
+3. publicar os templates de `sabia/templates.json` com a chave de deploy:
+
+   ```bash
+   curl --fail-with-body -X POST "$SABIA_BASE_URL/v1/template-deployments/apply" \
+     -H "Authorization: Bearer $SABIA_TEMPLATE_DEPLOY_KEY" \
+     -H "Content-Type: application/json" \
+     --data-binary @sabia/templates.json
+   ```
+
+SMS não está habilitado: exige consentimento registrado por destinatário.
 
 ## Validação local
 
