@@ -4,7 +4,7 @@
 </script>
 
 <Layout title="Entrar">
-    <section class="reading stack">
+    <section class="stack auth">
         <h1>Entrar</h1>
         <Form class="panel stack" action="/login" method="post">
             {#snippet children({ processing })}

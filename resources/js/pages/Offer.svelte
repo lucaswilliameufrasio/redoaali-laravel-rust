@@ -10,6 +10,6 @@
     <section class="stack reading">
         <Link href="/produtosdisponiveis">Voltar às ofertas</Link>
         <h1>{product.name_product}</h1>
-        <OfferCard {product} details />
+        <OfferCard {product} />
     </section>
 </Layout>

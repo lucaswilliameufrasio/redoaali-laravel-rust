@@ -13,3 +13,7 @@ export function formatDate(date: string) {
     const [year, month, day] = date.split('-');
     return `${day}/${month}/${year}`;
 }
+
+export function untilLabel(until: string) {
+    return `até ${pickupDate.format(new Date(until))}`;
+}

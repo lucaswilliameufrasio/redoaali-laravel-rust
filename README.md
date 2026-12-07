@@ -5,6 +5,11 @@ que podem recebê-los. O aplicativo usa Laravel for Rust 0.2.0, PostgreSQL,
 Inertia e Svelte 5. A referência de comportamento é
 [o RedoaAli original no commit `402e395`](https://github.com/lucaswilliameufrasio/redoaali/tree/402e3951f2c8fe624204fd686fac5b312eda484c).
 
+## Interface
+
+A direção visual, os tokens e as regras de componentes estão em
+[docs/design-system.md](docs/design-system.md).
+
 ## Desenvolvimento local
 
 Requer Rust 1.99+, Node.js 26, Docker Compose e, para os comandos curtos,

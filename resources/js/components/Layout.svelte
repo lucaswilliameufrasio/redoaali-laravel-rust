@@ -13,7 +13,11 @@
 <a class="skip" href="#conteudo">Ir para o conteúdo</a>
 <header class="top">
     <div class="wrap">
-        <Link class="brand" href="/"><img src="/redoaali.svg" alt="" />RedoaAli</Link>
+        <Link class="brand" href="/">
+            <span class="seal" aria-hidden="true">
+                <svg viewBox="0 0 32 32" width="19" height="19"><path d="M5 13h22l-3.2 14H8.2z" fill="#123c2c" /><path d="M12 13c0-7 3.4-9.4 9.6-9.4C20.6 9.8 18 13 12 13z" fill="#123c2c" /></svg>
+            </span>RedoaAli
+        </Link>
         <nav aria-label="Principal">
             <Link href="/sobre">Sobre</Link>
             {#if viewer?.active}
@@ -53,4 +57,4 @@
     {/if}
     {@render children()}
 </main>
-<footer><div class="wrap">RedoaAli · Rede local de doação de alimentos</div></footer>
+<footer><div class="wrap">RedoaAli · rede de doação de alimentos em Santarém, Pará</div></footer>
