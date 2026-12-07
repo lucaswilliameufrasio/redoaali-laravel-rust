@@ -610,6 +610,60 @@ async fn run_checkout_race(app: &Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn reservation_csv_exports_are_scoped_and_escape_fields(app: Application) -> laravel::Result<()> {
+    let donor_a = account(DONOR, "donor-a", true).await?;
+    let donor_b = account(DONOR, "donor-b", true).await?;
+    let member = account(BENEFICIARY, "member", true).await?;
+    let admin = account(ADMIN, "admin", true).await?;
+    let place_a = address(&donor_a).await?;
+    let place_b = address(&donor_b).await?;
+    let tomato = offer(&donor_a, place_a, "Tomate, \"especial\"", 2, 0).await?;
+    let mango = offer(&donor_b, place_b, "Manga", 2, 0).await?;
+    for id in [tomato, mango] {
+        db::query!(
+            "INSERT INTO cart_items (user_id, produto_id, amount, name_product)
+             SELECT {member.id}, id, 1, name_product FROM produtos WHERE id = {id}"
+        )
+        .insert()
+        .await?;
+    }
+    reserve(member.id, laravel::str::uuid()).await?;
+
+    app.get("/quemreservou/exportar")
+        .acting_as(&donor_a)
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "text/csv")
+        .assert_header_contains("content-disposition", "attachment")
+        .assert_see("\"Tomate, \"\"especial\"\"\"")
+        .assert_see(&member.email)
+        .assert_dont_see("Manga");
+    app.get("/quemreservou/exportar")
+        .acting_as(&donor_b)
+        .await
+        .assert_ok()
+        .assert_see("Manga")
+        .assert_dont_see("Tomate");
+    app.get("/admin/reservas/exportar")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Tomate")
+        .assert_see("Manga");
+    for user in [&member, &donor_a] {
+        app.get("/admin/reservas/exportar")
+            .acting_as(user)
+            .await
+            .assert_forbidden();
+    }
+    app.get("/quemreservou/exportar")
+        .acting_as(&member)
+        .await
+        .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
 async fn jetstream_deduplicates_a_relay_retry_and_records_one_notification(_app: Application) -> laravel::Result<()> {
     let donor = account(DONOR, "donor", true).await?;
     let member = account(BENEFICIARY, "beneficiary", true).await?;

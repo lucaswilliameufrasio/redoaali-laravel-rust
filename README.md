@@ -119,4 +119,4 @@ Executado com Chromium e dados fictícios contra o servidor local:
 
 Um POST sem token retornou HTTP 419 no servidor local.
 
-**Backlog:** exportação CSV e um canal externo para notificações, se aprovado.
+**Backlog:** um canal externo para notificações, se aprovado.

@@ -3,7 +3,7 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    accounts, addresses, admin, cart, catalog, donor_reservations, products, reservations, welcome,
+    accounts, addresses, admin, cart, catalog, donor_reservations, products, reservation_exports, reservations, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -35,6 +35,7 @@ pub fn routes(route: &mut Router) {
         route.patch("/produtos/{id}", products::update);
         route.delete("/produtos/{id}", products::destroy);
         route.get("/quemreservou", donor_reservations::index);
+        route.get("/quemreservou/exportar", reservation_exports::donor);
         route.get("/quemreservou/{id}", donor_reservations::show);
         route.get("/produtosdisponiveis", catalog::index);
         route.get("/produtosdisponiveis/{id}", catalog::show);
@@ -54,6 +55,7 @@ pub fn routes(route: &mut Router) {
         route.get("/admin/listaprodutos/{id}", admin::product_edit);
         route.patch("/admin/listaprodutos/{id}", admin::product_update);
         route.delete("/admin/listaprodutos/{id}", admin::product_delete);
+        route.get("/admin/reservas/exportar", reservation_exports::admin);
     });
 
     route

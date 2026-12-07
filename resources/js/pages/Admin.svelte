@@ -19,6 +19,7 @@
         <div class="row">
             <Link class="button" href="/admin/listausuarios">Gerenciar usuários</Link>
             <Link class="button secondary" href="/admin/listaprodutos">Gerenciar produtos</Link>
+            <a class="button secondary" href="/admin/reservas/exportar" download>Exportar reservas</a>
         </div>
         <div class="tally">
             <article><h2>Doadores ativos</h2><p class="metric">{overview.donors}</p></article>

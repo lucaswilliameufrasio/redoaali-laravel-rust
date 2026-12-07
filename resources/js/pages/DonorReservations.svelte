@@ -16,6 +16,11 @@
     <section class="stack">
         {#if reservation}<Link href="/quemreservou">Ver todos os itens reservados</Link>{/if}
         <h1>{title}</h1>
+        {#if !reservation}
+            <div class="row">
+                <a class="button secondary" href="/quemreservou/exportar" download>Exportar CSV</a>
+            </div>
+        {/if}
         {#if listing.rows.length === 0}
             <p>Nenhum item dos seus produtos foi reservado ainda.</p>
         {/if}

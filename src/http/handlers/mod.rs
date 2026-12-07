@@ -6,5 +6,6 @@ pub mod catalog;
 pub mod donor_reservations;
 mod pagination;
 pub mod products;
+pub mod reservation_exports;
 pub mod reservations;
 pub mod welcome;
