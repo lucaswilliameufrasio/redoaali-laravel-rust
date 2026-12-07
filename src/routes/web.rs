@@ -2,7 +2,9 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::{accounts, addresses, cart, catalog, donor_reservations, products, reservations, welcome};
+use crate::http::handlers::{
+    accounts, addresses, admin, cart, catalog, donor_reservations, products, reservations, welcome,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -44,6 +46,14 @@ pub fn routes(route: &mut Router) {
         route.post("/concluirreserva", reservations::store);
         route.get("/minhasreservas", reservations::index);
         route.get("/minhasreservas/{id}", reservations::show);
+        route.get("/admin", admin::index);
+        route.get("/private", admin::index);
+        route.get("/admin/listausuarios", admin::users);
+        route.patch("/admin/listausuarios/{id}", admin::update_status);
+        route.get("/admin/listaprodutos", admin::product_list);
+        route.get("/admin/listaprodutos/{id}", admin::product_edit);
+        route.patch("/admin/listaprodutos/{id}", admin::product_update);
+        route.delete("/admin/listaprodutos/{id}", admin::product_delete);
     });
 
     route
