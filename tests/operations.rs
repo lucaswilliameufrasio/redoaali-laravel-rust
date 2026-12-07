@@ -18,6 +18,12 @@ fn with_metrics() -> Application {
         .create()
 }
 
+fn without_metrics() -> Application {
+    app::testing::configure()
+        .with_env("REDOAALI_METRICS_TOKEN", "")
+        .create()
+}
+
 fn alerting() -> Operations {
     Operations {
         metrics_token: None,
@@ -38,7 +44,7 @@ async fn failed_notification() -> laravel::Result<()> {
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = without_metrics)]
 async fn metrics_stay_hidden_without_a_configured_token(app: Application) {
     app.get("/api/metrics").await.assert_not_found();
 }
